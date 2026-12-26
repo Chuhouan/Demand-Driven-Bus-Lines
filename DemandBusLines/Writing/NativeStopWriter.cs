@@ -22,12 +22,16 @@ namespace DemandBusLines.Writing
             public Entity Stop;
             public ushort Seed;
             public StopModel Model;
+            public readonly HashSet<Entity> TriedModels = new HashSet<Entity>();
+            public int Attempts;
+            public string Failure;
         }
 
         private struct StopModel
         {
             public Entity Prefab;
             public string Name;
+            public string Id => AssetAvailability.Key(Prefab);
             public float Footprint;
             public float3 Offset;
         }
@@ -35,6 +39,7 @@ namespace DemandBusLines.Writing
         private readonly EntityManager _entities;
         private readonly EntityQuery _prefabs;
         private readonly EntityQuery _nativeStops;
+        private readonly EntityQuery _placementCandidates;
         private readonly EntityArchetype _definition;
         private readonly List<Request> _requests = new List<Request>();
         private readonly Dictionary<Entity, List<int>> _requestsByRoad = new Dictionary<Entity, List<int>>();
@@ -45,6 +50,10 @@ namespace DemandBusLines.Writing
             new Dictionary<Entity, (Entity Road, float3 Position)>();
         internal IReadOnlyDictionary<Entity, (Entity Road, float3 Position)> ConfirmedStops => _placedForAudit;
         private readonly List<Request> _pendingPlacements = new List<Request>();
+        private readonly Queue<Request> _retryPlacements = new Queue<Request>();
+        private int _confirmationFrames;
+        private bool _retryFailedStops;
+        private bool _repairPlacement;
         private readonly System.Random _seeds = new System.Random();
         private Request[][] _calls;
         private readonly List<StopModel> _models = new List<StopModel>();
@@ -65,34 +74,43 @@ namespace DemandBusLines.Writing
                     ComponentType.ReadOnly<ConnectedRoute>() },
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Destroyed>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Owner>() }
             });
+            // This broader query is diagnostic. Only eligible standalone stops can serve a line.
+            _placementCandidates = entities.CreateEntityQuery(ComponentType.ReadOnly<BusStop>(),
+                ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Transform>());
             _definition = entities.CreateArchetype(ComponentType.ReadWrite<CreationDefinition>(), ComponentType.ReadWrite<ObjectDefinition>(),
                 ComponentType.ReadWrite<Updated>());
         }
 
+        private ISet<Entity> _excludedStops;
+
         public bool Begin(NativeArray<PlannedLine> selected, NativeArray<RoadsideStop> sites, float transferSnap, float blockLength,
-            string[] modelNames = null)
+            string[] modelIds = null, bool retryFailedStops = false, ISet<Entity> excludedStops = null)
         {
             ResetBatch();
+            _retryFailedStops = retryFailedStops;
+            _excludedStops = excludedStops;
             _models.Clear();
-            var selectedNames = modelNames == null ? null : new HashSet<string>(modelNames, System.StringComparer.Ordinal);
+            var selectedIds = modelIds == null ? null : new HashSet<string>(modelIds, System.StringComparer.Ordinal);
             float footprint = float.MaxValue;
             foreach (StopModel model in FindModels())
             {
-                if (selectedNames != null && !selectedNames.Contains(model.Name)) continue;
-                if (selectedNames == null && _models.Count > 0) break;
+                if (selectedIds != null && !selectedIds.Contains(model.Id)) continue;
                 _models.Add(model);
                 footprint = math.min(footprint, model.Footprint);
             }
-            if (_models.Count == 0 || (selectedNames != null && _models.Count != selectedNames.Count))
+            bool selectionChanged = selectedIds != null && _models.Count != selectedIds.Count;
+            if (_models.Count == 0 || (selectionChanged && !retryFailedStops))
             {
                 ModEntry.Log.Warn("No placeable native roadside bus stop prefab is available.");
                 return false;
             }
-            ModEntry.Log.Info($"Native roadside stop styles available for this plan: {_models.Count}.");
+            if (selectionChanged)
+                ModEntry.Log.Warn("Some checked stop styles are unavailable. Using the remaining checked styles.");
+            ModEntry.Log.Info($"Selected {_models.Count} roadside stop styles: {string.Join(", ", _models.ConvertAll(m => m.Id + " " + m.Name))}.");
             float reuse = math.max(footprint, math.min(transferSnap, blockLength * 0.25f));
             _reuseDistanceSquared = reuse * reuse;
             IndexNativeStops();
-            foreach (List<Entity> stops in _stopsByRoad.Values) _stopsAtBatchStart.UnionWith(stops);
+            RememberExistingPlacementCandidates();
             _calls = StopCallIndex.Bind(selected, sites, QueueSite);
             return true;
         }
@@ -116,29 +134,17 @@ namespace DemandBusLines.Writing
 
         internal object[] Catalogue()
         {
-            var images = _entities.World.GetExistingSystemManaged<Game.UI.ImageSystem>();
+            var prefabs = _entities.World.GetExistingSystemManaged<PrefabSystem>();
             var items = new List<object>();
             foreach (var model in FindModels())
             {
-                string icon = null;
-                try { icon = images?.GetThumbnail(model.Prefab) ?? images?.GetIconOrGroupIcon(model.Prefab); }
-                catch (System.Exception) { /* Some imported prefabs have no UI metadata. */ }
-                items.Add(new { name=model.Name, width=math.round(model.Footprint*10f)/10f, icon });
+                UI.ModelArtwork.Resolve(prefabs, model.Prefab, out var thumbnail, out var icon);
+                var source = UI.ModelArtwork.Source(prefabs, model.Prefab);
+                items.Add(new { id=model.Id, name=model.Name, width=math.round(model.Footprint*10f)/10f, thumbnail, icon,
+                    subscribed = source.Subscribed, package = source.Package });
             }
             return items.ToArray();
         }
-
-        internal string[] AvailableModels()
-        {
-            var names = new SortedSet<string>(System.StringComparer.Ordinal);
-            foreach (StopModel model in FindModels()) names.Add(model.Name);
-            var result = new string[names.Count];
-            names.CopyTo(result);
-            return result;
-        }
-
-        private static bool IsSign(string name) =>
-            name == "Bus Stop Sign" || name == "BusStopSign" || name == "StopSign";
 
         private List<StopModel> FindModels()
         {
@@ -147,102 +153,219 @@ namespace DemandBusLines.Writing
             using NativeArray<Entity> candidates = _prefabs.ToEntityArray(Allocator.Temp);
             foreach (Entity prefab in candidates)
             {
-                NetObjectData net = _entities.GetComponentData<NetObjectData>(prefab);
                 TransportStopData stop = _entities.GetComponentData<TransportStopData>(prefab);
                 RouteConnectionData connection = _entities.GetComponentData<RouteConnectionData>(prefab);
                 PlaceableObjectData placement = _entities.GetComponentData<PlaceableObjectData>(prefab);
-                if ((net.m_Categories & NetObjectCategories.BusStop) == 0 || stop.m_TransportType != TransportType.Bus || !stop.m_PassengerTransport ||
-                    (placement.m_Flags & (PlacementFlags.RoadEdge | PlacementFlags.Attached)) != (PlacementFlags.RoadEdge | PlacementFlags.Attached) ||
-                    connection.m_AccessConnectionType != RouteConnectionType.Pedestrian || connection.m_RouteConnectionType != RouteConnectionType.Road ||
-                    (connection.m_RouteRoadType & Game.Net.RoadTypes.Car) == 0 || !_entities.GetComponentData<ObjectData>(prefab).m_Archetype.Valid)
+                if (!AssetAvailability.SupportsRoadsideBusPlacement(stop, connection, placement.m_Flags) ||
+                    !_entities.GetComponentData<ObjectData>(prefab).m_Archetype.Valid)
                 {
                     continue;
                 }
                 ObjectGeometryData geometry = _entities.GetComponentData<ObjectGeometryData>(prefab);
                 float width = math.cmax(geometry.m_Bounds.max.xz - geometry.m_Bounds.min.xz);
+                if (!(width > 0f) || !math.isfinite(width) || !AssetAvailability.Usable(_entities, prefabSystem, prefab)) continue;
                 string name = prefabSystem.GetPrefabName(prefab);
-                if (width > 0f && math.isfinite(width) && !string.IsNullOrEmpty(name) &&
-                    AssetAvailability.Usable(_entities, prefabSystem, prefab))
+                if (!string.IsNullOrWhiteSpace(name))
                     models.Add(new StopModel { Prefab = prefab, Name = name, Footprint = width, Offset = placement.m_PlacementOffset });
             }
-            // A name shared by multiple prefabs cannot be resolved unambiguously on commit.
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var duplicates = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var item in models) if (!seen.Add(item.Name)) duplicates.Add(item.Name);
-            models.RemoveAll(item => duplicates.Contains(item.Name));
             models.Sort((a,b) => {
-                int sign = IsSign(b.Name).CompareTo(IsSign(a.Name));
-                if (sign != 0) return sign;
-                int size = a.Footprint.CompareTo(b.Footprint);
-                return size != 0 ? size : StringComparer.Ordinal.Compare(a.Name,b.Name);
+                int order = StringComparer.Ordinal.Compare(a.Name,b.Name);
+                return order != 0 ? order : a.Prefab.Index.CompareTo(b.Prefab.Index);
             });
             return models;
         }
 
-        // The planner runs just before GenerateObjectsSystem. Each Updated definition is consumed
-        // by the game's own permanent object creation path during the same modification frame.
+        // GenerateObjects runs after this system. Allow native attachment and
+        // initialization to settle before either confirming or retrying a stop.
         public bool Step()
         {
             ClearDefinitions();
-            if (_pendingPlacements.Count > 0 && _repairGrace>0)
+            if (_pendingPlacements.Count > 0)
             {
-                CollectPlacements(_placedForAudit,true);
-                if (_pendingPlacements[0].Stop==Entity.Null && --_repairGrace>0)return false;
-                _pendingPlacements.Clear();
+                CollectPlacements(_placedForAudit, true);
+                bool unresolved = _pendingPlacements.Exists(request => request.Stop == Entity.Null);
+                if (unresolved && --_confirmationFrames > 0) return false;
+                FinishPlacementAttempts();
             }
-            if (_pendingPlacements.Count > 0) ConfirmAuditPlacements();
-            if (_cursor < _requests.Count)
+
+            if (_cursor < _requests.Count || _retryPlacements.Count > 0)
             {
-                const int batchSize = 24;
                 var prefabs = _entities.World.GetExistingSystemManaged<PrefabSystem>();
-                foreach (var style in _models)
-                    if (!AssetAvailability.Usable(_entities, prefabs, style.Prefab))
-                        {
-                            ModEntry.Log.Warn("Selected bus stop became unavailable. Skipping unplaced stops.");
-                            _cursor = _requests.Count;
-                            return false;
-                        }
-                int end = math.min(_requests.Count, _cursor + batchSize);
-                for (; _cursor < end; _cursor++)
+                var available = _models.FindAll(model => AssetAvailability.Usable(_entities, prefabs, model.Prefab));
+                if (_cursor < _requests.Count)
                 {
-                    Request request = _requests[_cursor];
-                    Entity road = request.Site.Road;
-                    if (request.Stop == Entity.Null && _entities.HasComponent<Game.Net.Road>(road) && !_entities.HasComponent<Deleted>(road))
+                    int end = math.min(_requests.Count, _cursor + 24);
+                    for (; _cursor < end; _cursor++)
                     {
-                        request.Seed = (ushort)_seeds.Next(1, 65536);
-                        request.Model = _models[_seeds.Next(_models.Count)];
-                        Queue(request.Site, request.Seed, request.Model);
-                        _pendingPlacements.Add(request);
+                        Request request = _requests[_cursor];
+                        if (request.Stop != Entity.Null && !IsResolved(request)) request.Stop = Entity.Null;
+                        if (request.Stop == Entity.Null) IssuePlacement(request, available);
                     }
                 }
+                else
+                {
+                    // Isolate retries from other creations in the same modification frame.
+                    IssuePlacement(_retryPlacements.Dequeue(), available);
+                }
+                _confirmationFrames = _repairPlacement ? 8 : _retryFailedStops ? 5 : 1;
                 return false;
             }
 
-            IndexNativeStops();
             int found = 0;
             foreach (Request request in _requests)
             {
-                if (request.Stop == Entity.Null || !_entities.Exists(request.Stop) || _entities.HasComponent<Deleted>(request.Stop))
+                if (!IsResolved(request) && request.Stop != Entity.Null)
                 {
-                    request.Stop = FindNativeStop(request.Site);
+                    Entity previous = request.Stop;
+                    bool stillExists = _entities.Exists(previous) && !_entities.HasComponent<Deleted>(previous) &&
+                        !_entities.HasComponent<Destroyed>(previous);
+                    request.Failure = "stopLostAfterPlacement";
+                    request.Stop = Entity.Null;
+                    if (AssetAvailability.ShouldRetryStop(_retryFailedStops, RoadAvailable(request.Site.Road),
+                        stillExists, request.Attempts))
+                    {
+                        ModEntry.Log.Warn($"Previously confirmed bus stop {previous} disappeared on road {request.Site.Road}. Retrying.");
+                        _retryPlacements.Enqueue(request);
+                    }
                 }
                 if (request.Stop != Entity.Null)
                 {
                     found++;
                 }
             }
-            ModEntry.Log.Info($"Native bus stops: {found}/{_requests.Count} confirmed on the map, {_reused} reused, {math.max(0, found - _reused)} placed.");
+            if (_retryPlacements.Count > 0) return false;
+            ModEntry.Log.Info($"Native bus stops: {found}/{_requests.Count} confirmed on the map, {_reused} reused, {_placedForAudit.Count} placed.");
+            foreach (StopModel model in _models)
+            {
+                int count = 0;
+                foreach (Entity stop in _placedForAudit.Keys)
+                    if (_entities.TryGetComponent(stop, out PrefabRef prefab) && prefab.m_Prefab == model.Prefab)
+                        count++;
+                if (count > 0)
+                    ModEntry.Log.Info($"Placed stop model {model.Id} {model.Name}: {count}.");
+            }
             return true;
         }
 
         public (Entity Stop, RoadsideStop Site) ResolvedAt(int line, int call)
         {
             Request request = _calls[line][call];
-            Entity stop = request.Stop;
-            if (stop != Entity.Null && (!_entities.Exists(stop) || _entities.HasComponent<Deleted>(stop) ||
-                !_entities.TryGetComponent(stop, out Attached attachment) || attachment.m_Parent != request.Site.Road))
-                stop = Entity.Null;
-            return (stop, request.Site);
+            return (IsResolved(request) ? request.Stop : Entity.Null, request.Site);
+        }
+
+        internal string FailureAt(int line, int call)
+        {
+            Request request = _calls[line][call];
+            if (!RoadAvailable(request.Site.Road)) return "stopRoadUnavailable";
+            return request.Failure ?? "stopLostAfterPlacement";
+        }
+
+        private bool RoadAvailable(Entity road) => _entities.HasComponent<Game.Net.Road>(road) &&
+            !_entities.HasComponent<Deleted>(road) && !_entities.HasComponent<Destroyed>(road) &&
+            !_entities.HasComponent<Temp>(road);
+
+        private bool IsResolved(Request request) => request.Stop != Entity.Null &&
+            !_entities.HasComponent<Deleted>(request.Stop) && !_entities.HasComponent<Destroyed>(request.Stop) &&
+            !_entities.HasComponent<Temp>(request.Stop) && _entities.HasComponent<BusStop>(request.Stop) &&
+            _entities.TryGetComponent(request.Stop, out Attached attachment) && attachment.m_Parent == request.Site.Road &&
+            RoadAvailable(request.Site.Road);
+
+        private void IssuePlacement(Request request, List<StopModel> available)
+        {
+            if (!RoadAvailable(request.Site.Road) || available.Count == 0)
+            {
+                request.Failure = available.Count == 0 ? "stopModelUnavailable" : "stopRoadUnavailable";
+                return;
+            }
+            if (request.Attempts == 0)
+                request.Model = available[_seeds.Next(available.Count)];
+            else
+            {
+                // Prefer a narrower unchecked style. If the player checked just one,
+                // retry the same style with a separate native creation request.
+                request.Model = ChooseRetryModel(available, request);
+                ModEntry.Log.Info($"Retrying bus stop on road {request.Site.Road}, attempt {request.Attempts + 1}: {request.Model.Name}.");
+            }
+            request.Attempts++;
+            request.TriedModels.Add(request.Model.Prefab);
+            request.Seed = (ushort)_seeds.Next(1, 65536);
+            request.Failure = null;
+            Queue(request.Site, request.Seed, request.Model);
+            _pendingPlacements.Add(request);
+        }
+
+        private static StopModel ChooseRetryModel(List<StopModel> available, Request request)
+        {
+            StopModel best = available[0];
+            foreach (StopModel model in available)
+            {
+                bool untried = !request.TriedModels.Contains(model.Prefab);
+                bool bestUntried = !request.TriedModels.Contains(best.Prefab);
+                if (untried != bestUntried ? untried : model.Footprint < best.Footprint)
+                    best = model;
+            }
+            return best;
+        }
+
+        private void FinishPlacementAttempts()
+        {
+            foreach (Request request in _pendingPlacements)
+            {
+                if (request.Stop != Entity.Null) continue;
+                bool roadAvailable = RoadAvailable(request.Site.Road);
+                bool relatedObject = InspectUnconfirmedPlacement(request, out string diagnostic);
+                request.Failure = !roadAvailable ? "stopRoadUnavailable" :
+                    relatedObject ? "stopPlacementUnverified" : "stopPlacementMissing";
+                ModEntry.Log.Warn($"Bus stop attempt {request.Attempts} could not be confirmed: {request.Model.Name}, " +
+                    $"road {request.Site.Road}, position {request.Site.Position}, seed {request.Seed}: {diagnostic}. " +
+                    $"Planned road available: {roadAvailable}.");
+                // Do not duplicate a possible native placement that is still present
+                // or attached elsewhere. Never claim an ambiguous object as ours.
+                if (AssetAvailability.ShouldRetryStop(_retryFailedStops, roadAvailable, relatedObject, request.Attempts))
+                    _retryPlacements.Enqueue(request);
+            }
+            ForgetPendingPlacements();
+        }
+
+        private bool InspectUnconfirmedPlacement(Request request, out string diagnostic)
+        {
+            int possible = 0;
+            Entity last = Entity.Null, parent = Entity.Null;
+            bool temporary = false, deleted = false;
+            float3 expected = PlacementPosition(request.Site, request.Model.Offset);
+            quaternion facing = ToolUtils.CalculateRotation((-request.Site.Outward).xz);
+            using var objects = _placementCandidates.ToEntityArray(Allocator.Temp);
+            foreach (Entity stop in objects)
+            {
+                if (_stopsAtBatchStart.Contains(stop) || _placedForAudit.ContainsKey(stop) ||
+                    _entities.GetComponentData<PrefabRef>(stop).m_Prefab != request.Model.Prefab) continue;
+                Transform transform = _entities.GetComponentData<Transform>(stop);
+                float distance = math.distancesq(transform.m_Position.xz, expected.xz);
+                if (distance > 16f) continue;
+                bool seedMatches = _entities.TryGetComponent(stop, out PseudoRandomSeed seed) && seed.m_Seed == request.Seed;
+                float rotationMatch = math.abs(math.dot(transform.m_Rotation.value, facing.value));
+                if (AssetAvailability.StopPlacementEvidence(distance, rotationMatch, seedMatches) == 0) continue;
+                last = stop;
+                parent = _entities.TryGetComponent(stop, out Attached attachment) ? attachment.m_Parent : Entity.Null;
+                temporary = _entities.HasComponent<Temp>(stop);
+                deleted = _entities.HasComponent<Deleted>(stop) || _entities.HasComponent<Destroyed>(stop);
+                if (!deleted) possible++;
+            }
+            diagnostic = last == Entity.Null ? "no new object with the expected model, pose or seed" :
+                $"{possible} possible live matches; last object {last}, attachment {parent}, temporary {temporary}, deleted {deleted}";
+            return possible != 0;
+        }
+
+        private void RememberExistingPlacementCandidates()
+        {
+            using var entities = _placementCandidates.ToEntityArray(Allocator.Temp);
+            foreach (Entity stop in entities) _stopsAtBatchStart.Add(stop);
+        }
+
+        private void ForgetPendingPlacements()
+        {
+            RememberExistingPlacementCandidates();
+            _pendingPlacements.Clear();
         }
 
         private void Queue(RoadsideStop site, ushort seed, StopModel model)
@@ -297,6 +420,7 @@ namespace DemandBusLines.Writing
             float nearest = _reuseDistanceSquared;
             foreach (Entity stop in candidates)
             {
+                if (_excludedStops?.Contains(stop) == true) continue;
                 float3 position = _entities.GetComponentData<Transform>(stop).m_Position;
                 float3 offset = _entities.TryGetComponent(stop, out PrefabRef prefab) &&
                     _entities.TryGetComponent(prefab.m_Prefab, out PlaceableObjectData placement)
@@ -325,10 +449,11 @@ namespace DemandBusLines.Writing
             IndexNativeStops();
             foreach (Request request in _pendingPlacements)
             {
-                if (!_stopsByRoad.TryGetValue(request.Site.Road, out List<Entity> candidates)) continue;
+                if (request.Stop != Entity.Null || !_stopsByRoad.TryGetValue(request.Site.Road, out List<Entity> candidates)) continue;
                 float3 expected = PlacementPosition(request.Site, request.Model.Offset);
                 quaternion rotation = ToolUtils.CalculateRotation((-request.Site.Outward).xz);
                 Entity match = Entity.Null;
+                int bestEvidence = 0;
                 bool ambiguous = false;
                 foreach (Entity stop in candidates)
                 {
@@ -338,16 +463,32 @@ namespace DemandBusLines.Writing
                     Transform transform = _entities.GetComponentData<Transform>(stop);
                     float distance = math.distancesq(transform.m_Position.xz, expected.xz);
                     bool seedMatches = _entities.TryGetComponent(stop, out PseudoRandomSeed seed) && seed.m_Seed == request.Seed;
-                    // The game can adjust a road attachment and its random seed during initialization.
-                    // Use the recorded seed nearby, or the exact position and rotation of a new placement.
-                    bool exactPose = distance <= 0.01f &&
-                        math.abs(math.dot(transform.m_Rotation.value, rotation.value)) >= 0.9999f;
-                    if (!(seedMatches && distance <= 16f) && !exactPose) continue;
-                    if (match != Entity.Null)
+                    float rotationMatch = math.abs(math.dot(transform.m_Rotation.value, rotation.value));
+                    int evidence = AssetAvailability.StopPlacementEvidence(distance, rotationMatch, seedMatches);
+                    if (evidence == 0 || evidence < bestEvidence) continue;
+                    bool competing = false;
+                    foreach (Request other in _pendingPlacements)
                     {
-                        ambiguous = true;
+                        if (other == request || other.Stop != Entity.Null ||
+                            other.Site.Road != request.Site.Road || other.Model.Prefab != request.Model.Prefab) continue;
+                        float3 otherPosition = PlacementPosition(other.Site, other.Model.Offset);
+                        quaternion otherRotation = ToolUtils.CalculateRotation((-other.Site.Outward).xz);
+                        float otherDistance = math.distancesq(transform.m_Position.xz, otherPosition.xz);
+                        float otherAngle = math.abs(math.dot(transform.m_Rotation.value, otherRotation.value));
+                        bool otherSeed = _entities.TryGetComponent(stop, out PseudoRandomSeed objectSeed) &&
+                            objectSeed.m_Seed == other.Seed;
+                        if (AssetAvailability.StopPlacementEvidence(otherDistance, otherAngle, otherSeed) < evidence) continue;
+                        competing = true;
                         break;
                     }
+                    if (competing) continue;
+                    if (evidence == bestEvidence)
+                    {
+                        ambiguous = true;
+                        continue;
+                    }
+                    bestEvidence = evidence;
+                    ambiguous = false;
                     match = stop;
                 }
                 if (ambiguous || match == Entity.Null) continue;
@@ -359,8 +500,7 @@ namespace DemandBusLines.Writing
         private void ConfirmAuditPlacements()
         {
             CollectPlacements(_placedForAudit, true);
-            foreach (List<Entity> stops in _stopsByRoad.Values) _stopsAtBatchStart.UnionWith(stops);
-            _pendingPlacements.Clear();
+            ForgetPendingPlacements();
         }
 
         // Hand off proven placements for deferred cleanup after provisional routes
@@ -372,7 +512,6 @@ namespace DemandBusLines.Writing
             Reset();
         }
 
-        private int _repairGrace;
         internal bool BeginRepair(RoadsideStop site,Entity neighbor)
         {
             using var plan=new NativeArray<PlannedLine>(new[]{new PlannedLine{StopCount=1}},Allocator.Temp);
@@ -384,8 +523,8 @@ namespace DemandBusLines.Writing
             if(_entities.TryGetComponent(neighbor,out PrefabRef neighborRef))
                 foreach(var model in choices)
                     if(model.Prefab==neighborRef.m_Prefab){selected=model;break;}
-            if(!Begin(plan,sites,0f,1f,new[]{selected.Name}))return false;
-            _repairGrace=8;
+            if(!Begin(plan,sites,0f,1f,new[]{selected.Id}))return false;
+            _repairPlacement = true;
             return true;
         }
 
@@ -458,6 +597,7 @@ namespace DemandBusLines.Writing
 
         private void ResetBatch()
         {
+            _excludedStops = null;
             // Also called after deserialization, when entity handles from the previous city are stale.
             _issuedDefinitions.Clear();
             _requests.Clear();
@@ -466,7 +606,9 @@ namespace DemandBusLines.Writing
             _stopsByRoad.Clear();
             _stopsAtBatchStart.Clear();
             _calls = null;
-            _repairGrace=0;
+            _retryPlacements.Clear();
+            _confirmationFrames = 0;
+            _repairPlacement = _retryFailedStops = false;
             _cursor = 0;
             _reused = 0;
         }
@@ -475,6 +617,7 @@ namespace DemandBusLines.Writing
         {
             _nativeStops.Dispose();
             _prefabs.Dispose();
+            _placementCandidates.Dispose();
         }
     }
 }

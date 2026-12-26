@@ -26,6 +26,7 @@ namespace DemandBusLines.Planning
             public bool PlacementStarted, PlacementReady;
             public RepairCandidate Choice => Sites==null?null:Sites[SiteIndex];
             public Entity[][] Next;
+            public Entity[] VehicleModels;
             public int Kind, At, Evidence, Token, Fare, Option;
             public string Reason;
             public float Distance;
@@ -36,13 +37,13 @@ namespace DemandBusLines.Planning
         }
 
         private Change _offer, _building;
-        private int _activeTrialId;
+        private int _activeTrialId, _trialReviewCount;
         private static object[] Members(IEnumerable<Entity> lines) =>
             lines.Select(e=>(object)new { key=e.Index, version=e.Version }).ToArray();
         private (Entity Line,int Kind) _inspect;
         private int _changeToken, _evolutionCursor, _applyToken;
         private uint _lastEvolution, _lastTrialSample, _lastReview;
-        private bool _manualReview, _abortTrial;
+        private bool _abortTrial;
         private string _evolutionMessage;
         private int BusNo(Entity e) => EntityManager.TryGetComponent(e,out RouteNumber n) ? n.m_Number : 0;
         private bool AutoKind(int kind) => kind==R.Improve ? _autoImprove : kind==R.Repair ?
@@ -53,7 +54,8 @@ namespace DemandBusLines.Planning
             _inspect=default;
             _applyToken=_evolutionCursor=0;
             _lastTrialSample=_lastReview=_lastEvolution=0;
-            _manualReview=_abortTrial=false;
+            _abortTrial=false;
+            _trialReviewCount=0;
             _evolutionMessage=null;
         }
 
@@ -65,7 +67,7 @@ namespace DemandBusLines.Planning
                 members = _trialKind==0 ? null : Members(_swapOld.Keys.Concat(_swapNew)),
                 buildMembers = _building==null ? null : Members(_building.Old),
                 buildId = _building?.Token ?? 0, trialId = _activeTrialId,
-                message=_evolutionMessage, kind=_trialKind, warmup=_trialWarmup,
+                message=_evolutionMessage, kind=_trialKind, warmup=_trialWarmup, reviewCount=_trialReviewCount,
                 locked=_trialHold, manual=_trialManual, decision=_lastVerdict,
                 before=_beforeTrial.View(), after=_afterTrial.View(),
                 automatic=_autoJudge && !_trialManual && !_trialHold && (AutoKind(_trialKind) || _trialDelegated),
@@ -79,6 +81,9 @@ namespace DemandBusLines.Planning
             };
         }
 
+        private bool TrialInspectionBlocked =>
+            (_previewMode && !_backgroundPreview) || _automaticPlan || _selectionWork != null;
+
         internal void EvolutionAction(Entity line,string action,int value)
         {
             // Commands from a route view must name a member of this exact proposal.
@@ -91,7 +96,17 @@ namespace DemandBusLines.Planning
                (_trialKind==0 || value!=_activeTrialId || !(_swapOld.ContainsKey(line) || _swapNew.Contains(line))))return;
             if(action=="cancelBuild" && _building!=null) { _abortTrial=true;return; }
             if (_needsReclaim || IsBusy || _resolveSwap.HasValue)return;
-            if(action=="review" && PendingSwap && _trialKind!=0) { _manualReview=true;return; }
+            if(action=="review" && PendingSwap && _trialKind!=0)
+            {
+                ReviewTrial(true);
+                _trialReviewCount++;
+                ModEntry.Log.Info($"Manual review of trial {_activeTrialId} from line {BusNo(line)}: {_evolutionMessage}; " +
+                    $"original lines {string.Join(", ", _swapOld.Keys.Where(Live).Select(BusNo))}, " +
+                    $"trial lines {string.Join(", ", _swapNew.Where(Live).Select(BusNo))}, " +
+                    $"samples {_beforeTrial.Samples}/{_afterTrial.Samples}, " +
+                    $"wait {_beforeTrial.Wait:F1}/{_afterTrial.Wait:F1} game minutes.");
+                return;
+            }
             if(action=="hold" && PendingSwap && _trialKind!=0)
             { _trialManual=true; _trialDelegated=false; _evolutionMessage="holdResult"; return; }
             if(action=="delegate" && PendingSwap && _trialKind!=0 && !_trialHold && _autoJudge)
@@ -121,7 +136,7 @@ namespace DemandBusLines.Planning
                 return;
             }
             if(_offer!=null && action=="inspect")return;
-            if(ManualDraft || (_previewMode && !_backgroundPreview) || _automaticPlan || _selectionWork!=null)
+            if(TrialInspectionBlocked)
             { _evolutionMessage="draftBlock";return; }
             if(action=="inspect" && value>=1 && value<=4 && _servicePlans.ContainsKey(line))
             {
@@ -197,7 +212,7 @@ namespace DemandBusLines.Planning
                 p.Sites=FindRepairSites(stops,broken,pos[broken]);
                 if(p.Sites.Count==0)
                 {
-                    if(automatic){control.TrialCooldown=16;RecordActivity("noChange4",BusNo(line));}
+                    if(automatic){control.TrialCooldown=16;RecordActivity("noChange4",BusNo(line),line);}
                     return null;
                 }
                 if(!automatic)p.SiteMap=RepairMap(pos[broken]);
@@ -217,7 +232,9 @@ namespace DemandBusLines.Planning
                     if(combined==null || combined.Any(e=>!_writer.IsNativeBusStop(e)) ||
                        !CanChange(other,kind,automatic) || FareFor(other)!=fare)continue;
                     if (automatic && (control.History.BusySamples>0 || second.History.BusySamples>0))continue;
-                    p.Old=new[]{line,other};p.Next=new[]{combined};p.Reason="mergeReason";
+                    var sources = new[] { line, other };
+                    if (GetSharedRouteVehicleModels(sources)?.Length == 0) continue;
+                    p.Old=sources;p.Next=new[]{combined};p.Reason="mergeReason";
                     p.Evidence=n+second.Calls.Length-combined.Length;p.Distance+=RouteLength(other);break;
                 }
             }
@@ -233,6 +250,7 @@ namespace DemandBusLines.Planning
                 ImproveStops(p,stops,pos,queues);
             }
             if(p.Next==null || p.Next.Any(a=>a.Length<(kind==R.Repair?2:3) || a.Distinct().Count()!=a.Length))return null;
+            p.VehicleModels = GetSharedRouteVehicleModels(p.Old);
             p.Token=++_changeToken;
             return p;
         }

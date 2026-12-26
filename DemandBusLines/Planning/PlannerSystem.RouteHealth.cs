@@ -28,6 +28,7 @@ namespace DemandBusLines.Planning
         internal object[] OperationsSnapshot()
         {
             var rows = new List<object>();
+            var names = World.GetExistingSystemManaged<Game.UI.NameSystem>();
             bool night = DemandSampler.IsNight(_time.normalizedTime);
             var policies = GetBufferLookup<Policy>(true);
             var policyModifiers = GetBufferLookup<Game.Prefabs.RouteModifierData>(true);
@@ -92,23 +93,25 @@ namespace DemandBusLines.Planning
                 int number = EntityManager.TryGetComponent(entity, out RouteNumber n) ? n.m_Number : 0;
                 bool inactive = !InServicePeriod(route, night);
                 bool manualPolicy = RidershipMonitor.HasManualVehicleCount(entity, policies, policyModifiers);
-                int effectiveMode = owned ? FleetModeFor(entity, manualPolicy) : ManualFleet;
+                bool dispatchProtected = owned && IsProtectedRoute(entity);
+                int effectiveMode = owned ? FleetModeFor(entity, manualPolicy, dispatchProtected) : ManualFleet;
                 _controls.TryGetValue(entity, out var control);
                 OperationHistory history = control?.History;
-                string status = inactive ? "offDuty" : failed > 0 || legs == 0 || points != legs || stops < 2 ||
+                string status = owned && IsCapacityHeld(entity) ? "capacityHold" : inactive ? "offDuty" : failed > 0 || legs == 0 || points != legs || stops < 2 ||
                     (route.m_Flags & RouteFlags.Complete) == 0 ? "pathBroken" : pending > 0 ? "routing" :
                     access < stops || activePlatforms < stops || rideLegs < legs ? "missingAccess" :
                     vehicles == 0 ? "noVehicle" : "inService";
                 string issue = status == "missingAccess" ? "inaccessible" : status != "inService" ? status :
-                    history?.BusySamples >= 3 && waiting > 0 ? "sustainedQueue" :
                     history?.ZeroSamples >= 4 && waiting == 0 && aboard == 0 ? "noPassengers" : "";
                 bool managed = !inactive && effectiveMode != ManualFleet;
                 _repairStatus.TryGetValue(entity, out var repairState);
-                rows.Add(new { number, owned, ops=LineSettings(entity,service.fare), service, serviceResult, repairState, inTrial = _swapNew.Contains(entity), day = ServiceProfile.Decode(profile,false), night = ServiceProfile.Decode(profile,true),
+                string name = names != null && names.TryGetCustomName(entity, out string customName)
+                    ? customName : names?.GetRenderedLabelName(entity);
+                rows.Add(new { number, name, owned, ops=LineSettings(entity,service.fare), service, serviceResult, repairState, inTrial = _swapNew.Contains(entity), day = ServiceProfile.Decode(profile,false), night = ServiceProfile.Decode(profile,true),
                     maxPlan = ServiceProfile.MaxVehiclesPerLine, key = entity.Index, version = entity.Version, stops, access, waiting, aboard, vehicles, boarding,
                     legs, failed, pending, firstFailure, target, status, activePlatforms, rideLegs, issue,
                     issueLeg = firstFailure > 0 ? firstFailure : firstAccessProblem > 0 ? firstAccessProblem : firstRideProblem,
-                    locked = control?.Locked ?? false, edited = control?.Edited ?? false, managed, manualPolicy,
+                    locked = control?.Locked ?? false, edited = control?.Edited ?? false, managed, manualPolicy, dispatchProtected,
                     fleetMode = control?.FleetMode ?? -1, effectiveMode,
                     dynamicTarget = managed ? (history?.Latest.Target ?? 0) : 0,
                     avgWait = history?.Latest.Wait ?? 0f, samples = history?.Recent.Count ?? 0,

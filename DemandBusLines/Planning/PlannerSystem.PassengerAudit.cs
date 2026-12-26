@@ -48,6 +48,8 @@ namespace DemandBusLines.Planning
             var graph = data.GetReadOnlyData();
             var missingEdges = new List<CreateActionData>();
             bool canRepair = !_passengerRepairQueued;
+            bool timedOut = frame - _passengerStartFrame >= 1024;
+            var incompleteRebuildRoutes = timedOut && _activeRebuild != null ? new List<string>() : null;
             int rideReady = 0, rideTotal = 0, stopsReady = 0, stopsTotal = 0, unusableRoutes = 0;
             foreach (var draft in _passengerDrafts)
             {
@@ -55,6 +57,7 @@ namespace DemandBusLines.Planning
                 if (!EntityManager.Exists(line) || EntityManager.HasComponent<Deleted>(line))
                 {
                     unusableRoutes++;
+                    incompleteRebuildRoutes?.Add($"candidate {_previewCommitIds[draft.Value] + 1}, route {line}: draft no longer exists.");
                     continue;
                 }
 
@@ -64,12 +67,13 @@ namespace DemandBusLines.Planning
                 var lineData = EntityManager.GetComponentData<TransportLineData>(prefab);
                 var service = EntityManager.GetComponentData<TransportLine>(line);
                 EntityManager.TryGetComponent(lineData.m_PathfindPrefab, out PathfindTransportData costs);
-                int readyBoardingStops = 0;
+                int readyBoardingStops = 0, boardingStops = 0, readyRideLegs = 0;
                 for (int i = 0; i < waypoints.Length; i++)
                 {
                     Entity waypoint = waypoints[i].m_Waypoint;
                     if (!EntityManager.TryGetComponent(waypoint, out Connected connection)) continue;
                     stopsTotal++;
+                    boardingStops++;
                     if (!TryGetPassengerEntrance(graph, waypoint, out PathNode entrance)) continue;
                     if (!graph.GetEdge(waypoint, out EdgeID boardingEdge))
                     {
@@ -95,7 +99,8 @@ namespace DemandBusLines.Planning
                     stopsReady++;
                     readyBoardingStops++;
                 }
-                if (readyBoardingStops < (_allLines[draft.Value].FixedHub == Entity.Null ? 3 : 2)) unusableRoutes++;
+                int requiredBoardingStops = _allLines[draft.Value].FixedHub == Entity.Null ? 3 : 2;
+                if (readyBoardingStops < requiredBoardingStops) unusableRoutes++;
 
                 for (int i = 0; i < segments.Length; i++)
                 {
@@ -103,7 +108,11 @@ namespace DemandBusLines.Planning
                     rideTotal++;
                     if (graph.GetEdge(segment, out EdgeID id))
                     {
-                        if (IsPassengerEdge(graph.GetEdge(id).m_Specification)) rideReady++;
+                        if (IsPassengerEdge(graph.GetEdge(id).m_Specification))
+                        {
+                            rideReady++;
+                            readyRideLegs++;
+                        }
                         continue;
                     }
                     if (!canRepair || !EntityManager.TryGetComponent(segment, out RouteInfo info)) continue;
@@ -123,12 +132,24 @@ namespace DemandBusLines.Planning
                             EntityManager.GetComponentData<Position>(to).m_Position)
                     });
                 }
+                if (incompleteRebuildRoutes != null && (readyBoardingStops < requiredBoardingStops ||
+                    readyBoardingStops != boardingStops || readyRideLegs != segments.Length))
+                {
+                    incompleteRebuildRoutes.Add($"candidate {_previewCommitIds[draft.Value] + 1}, route {line}: " +
+                        $"ride legs {readyRideLegs}/{segments.Length}, boarding stops {readyBoardingStops}/{boardingStops}, " +
+                        $"required boarding stops {requiredBoardingStops}.");
+                }
             }
 
             string progress = $"Native passenger access: {rideReady}/{rideTotal} ride legs and {stopsReady}/{stopsTotal} boarding stops ready; {unusableRoutes} routes below the minimum number of accessible stops";
             if (rideTotal > 0 && rideReady == rideTotal && stopsReady == stopsTotal && unusableRoutes == 0)
             {
                 ModEntry.Log.Info(progress + ".");
+                if (_activeRebuild != null && !MatchesRebuildScope(_activeRebuild, "afterPassengerAudit", afterAudit: true))
+                {
+                    AbortPlan(PlannerStatus.PreviewStale, "rebuildScopeChanged");
+                    return;
+                }
                 CommitNetwork(_passengerDrafts, _auditedNetworkLength);
                 _passengerDrafts.Clear();
                 return;
@@ -144,7 +165,14 @@ namespace DemandBusLines.Planning
                 ModEntry.Log.Info($"Requested native creation of {missingEdges.Count} missing passenger edges. {progress}.");
                 return;
             }
-            if (frame - _passengerStartFrame < 1024) return;
+            if (!timedOut) return;
+            if (_activeRebuild != null)
+            {
+                ModEntry.Log.Warn($"City bus rebuild passenger audit timed out. {progress}.");
+                foreach (string route in incompleteRebuildRoutes) ModEntry.Log.Warn($"City bus rebuild passenger audit: {route}");
+                AbortPlan(PlannerStatus.PassengerCheckFailed);
+                return;
+            }
             foreach (var draft in _passengerDrafts)
             {
                 if (EntityManager.Exists(draft.Key) && !EntityManager.HasComponent<Deleted>(draft.Key))

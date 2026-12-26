@@ -1,0 +1,216 @@
+namespace Game.Tools { class Temp {} }
+
+class CleanupHarness
+{
+    private enum TransportType { Bus, Train, Tram, Subway, Ship }
+    private enum PlannerStatus { Idle }
+    private enum Stage { Done }
+    private sealed class DynamicBuffer<T> : List<T> {}
+    private record struct RouteWaypoint(Entity m_Waypoint);
+    private record struct Connected(Entity m_Connected);
+    private record struct TransportStopData(TransportType m_TransportType, bool m_PassengerTransport);
+    private enum Allocator { Temp }
+    private sealed class TransportLine {}
+    private record struct PrefabRef(Entity m_Prefab);
+    private record struct TransportLineData(TransportType m_TransportType, bool m_CargoTransport);
+    private sealed class RouteTable
+    {
+        internal readonly Dictionary<Entity, TransportLineData> Types = new();
+        internal readonly Dictionary<Entity, TransportStopData> StopTypes = new();
+        internal readonly Dictionary<Entity, Entity> StopsByLine = new();
+        internal readonly HashSet<Entity> DeletedStops = new();
+        internal bool Exists(Entity entity) => Types.ContainsKey(entity) || StopTypes.ContainsKey(entity);
+        internal bool HasComponent<T>(Entity route) => typeof(T) == typeof(Deleted)
+            ? DeletedStops.Contains(route) : typeof(T) == typeof(TransportLine) && Types.ContainsKey(route);
+        internal bool TryGetComponent(Entity route, out PrefabRef prefab)
+        {
+            prefab = new PrefabRef(route);
+            return Types.ContainsKey(route) || StopTypes.ContainsKey(route);
+        }
+        internal bool TryGetComponent(Entity prefab, out TransportLineData data) => Types.TryGetValue(prefab, out data);
+        internal bool TryGetComponent(Entity prefab, out TransportStopData data) => StopTypes.TryGetValue(prefab, out data);
+        internal bool TryGetBuffer(Entity route, bool readOnly, out DynamicBuffer<RouteWaypoint> buffer)
+        {
+            buffer = new DynamicBuffer<RouteWaypoint>();
+            if (!StopsByLine.ContainsKey(route)) return false;
+            buffer.Add(new RouteWaypoint(route));
+            return true;
+        }
+        internal bool TryGetComponent(Entity waypoint, out Connected connection)
+        {
+            bool found = StopsByLine.TryGetValue(waypoint, out Entity stop);
+            connection = new Connected(stop);
+            return found;
+        }
+        internal void AddComponent<T>(Entity stop) => DeletedStops.Add(stop);
+    }
+    private sealed class RouteList : List<Entity>, IDisposable
+    {
+        internal RouteList ToEntityArray(Allocator _) => this;
+        public void Dispose() {}
+    }
+
+    private readonly RouteTable EntityManager = new();
+    private readonly RouteList _allTransportQuery = new(), _roadsideStopQuery = new();
+    private readonly List<Entity> _emitted = new(), _linesToRemove = new(), _stopsToRemove = new();
+    private readonly List<KeyValuePair<Entity,int>> _pendingRoutes = new();
+    private readonly HashSet<Entity> _savedDrafts = new(), _protected = new(), _retired = new();
+    private bool _clearCityBusLines;
+    private bool IsBusy => false;
+    private bool PendingSwap => false;
+    private bool _needsReclaim => false;
+    private int _retireCursor, _retiredLineCount, _cleanupSequence;
+    private string _cleanupKind;
+    private HashSet<Entity> _cleanupScope;
+    private object CleanupPreview { get; set; }
+    private int _lastCorridor;
+    private Stage _stage;
+    private PlannerStatus Status;
+    private float Progress;
+    private string Notice;
+    private CleanupHarness _writer => this;
+    private bool Live(Entity route) => EntityManager.Types.ContainsKey(route);
+    private bool IsSwapBackup(Entity route) => false;
+    private bool IsRoadsideStop(Entity stop) => EntityManager.StopTypes.ContainsKey(stop) && !EntityManager.DeletedStops.Contains(stop);
+    private CleanupHarness _stopWriter => this;
+    private readonly Dictionary<Entity,int> ConfirmedStops = new();
+    private CityRebuildScope _activeRebuild;
+    private object RebuildResult { get; set; }
+    private bool failManualRetirement;
+    private void RetireForRebuild(Entity route)
+    {
+        if (failManualRetirement && route.Id == 3) throw new InvalidOperationException("Test retirement error");
+        _retired.Add(route);
+        EntityManager.Types.Remove(route);
+    }
+    private bool IsProtectedRoute(Entity route) => _protected.Contains(route);
+    private void ClearRoadsideStops() { throw new Exception("Unexpected stop cleanup"); }
+    private void ForgetGeneratedRoute(Entity route) => _emitted.Remove(route);
+    private void PruneDeleted() {}
+    private void RestoreActiveFleetTarget() {}
+    private void RemoveDetachedBoardingEndpoints() {}
+    private void Retire(Entity route) => _retired.Add(route);
+    private void Notify(string zh, string en) => Notice = en;
+    private void RequestClearLines(bool cityBusLines)
+    {
+        _clearCityBusLines = cityBusLines;
+        _retireCursor = _retiredLineCount = 0;
+        _linesToRemove.Clear();
+    }
+
+    internal static void Run()
+    {
+        var fixture = new CleanupHarness();
+        Entity Add(int id, TransportType type, bool cargo = false)
+        {
+            var line = new Entity(id);
+            fixture.EntityManager.Types[line] = new TransportLineData(type, cargo);
+            fixture._allTransportQuery.Add(line);
+            return line;
+        }
+        Entity generated = Add(1, TransportType.Bus);
+        Entity protectedBus = Add(2, TransportType.Bus);
+        Entity manual = Add(3, TransportType.Bus);
+        Entity train = Add(4, TransportType.Train);
+        Add(5, TransportType.Tram);
+        Add(6, TransportType.Subway);
+        Add(7, TransportType.Ship);
+        Add(8, TransportType.Bus, cargo:true);
+        fixture._savedDrafts.Add(Add(9, TransportType.Bus));
+        fixture._protected.Add(protectedBus);
+        fixture._emitted.AddRange(new[]{generated,protectedBus});
+        if (fixture.CityBusLineCount()!=3 || !fixture.ReadCleanupScope("lines").SetEquals(new[]{generated}))
+            throw new Exception("Cleanup count includes an ineligible or protected non-citywide line");
+        fixture.ReviewCleanup("map");
+        fixture.ConfirmCleanup("map",fixture._cleanupSequence);
+        if (fixture.CleanupPreview!=null || fixture._linesToRemove.Count!=0)
+            throw new Exception("Legacy all-transport command still works");
+        fixture.ReviewCleanup("cityBus");
+        fixture._allTransportQuery.Remove(manual);
+        Entity changed = Add(10, TransportType.Bus);
+        fixture.ConfirmCleanup("cityBus",fixture._cleanupSequence);
+        if (fixture._linesToRemove.Count!=0 || string.IsNullOrWhiteSpace(fixture.Notice))
+            throw new Exception("A changed set with the same count was accepted");
+        fixture.ReviewCleanup("cityBus");
+        fixture.ConfirmCleanup("cityBus",fixture._cleanupSequence);
+        if (!fixture._linesToRemove.ToHashSet().SetEquals(new[]{generated,protectedBus,changed}))
+            throw new Exception("Non-bus line entered the confirmed queue");
+        fixture.EntityManager.Types[changed] = new TransportLineData(TransportType.Tram, false);
+        fixture._linesToRemove.Add(train);
+        fixture.RetireBatch();
+        if (!fixture._retired.SetEquals(new[]{generated,protectedBus}) ||
+            fixture.Progress!=1f || fixture._stage!=Stage.Done || fixture.Status!=PlannerStatus.Idle || fixture._lastCorridor!=0)
+            throw new Exception("Final deletion did not revalidate transport type");
+        RunRebuildChecks();
+        Console.WriteLine("PASS city cleanup only retires passenger buses, rejects legacy commands and stale scopes, and rechecks mode before deletion");
+    }
+
+
+    private static void RunRebuildChecks()
+    {
+        void Check(bool retirementFails, bool sharedDuringAudit = false)
+        {
+            var fixture = new CleanupHarness { failManualRetirement = retirementFails };
+            Entity Line(int id, TransportType type, int stop)
+            {
+                var route = new Entity(id);
+                fixture.EntityManager.Types.Add(route, new TransportLineData(type, false));
+                fixture.EntityManager.StopsByLine.Add(route, new Entity(stop));
+                fixture._allTransportQuery.Add(route);
+                return route;
+            }
+
+            foreach (int id in new[]{11,12,13,14,16})
+            {
+                var stop = new Entity(id);
+                fixture.EntityManager.StopTypes.Add(stop, new TransportStopData(id==14?TransportType.Tram:TransportType.Bus, true));
+                fixture._roadsideStopQuery.Add(stop);
+            }
+            Entity generated = Line(1, TransportType.Bus, 11);
+            Entity manual = Line(3, TransportType.Bus, 12);
+            Entity tram = Line(4, TransportType.Tram, 13);
+            var oldRoutes = fixture.ReadCleanupScope("cityBus");
+            var oldStops = fixture.ReadRebuildStops(oldRoutes);
+            if (!oldRoutes.SetEquals(new[]{generated,manual}) || !oldStops.SetEquals(new[]{new Entity(11),new Entity(12),new Entity(16)}))
+                throw new Exception("Rebuild omitted a manual line or captured a stop shared with the tram network");
+
+            var scope = new CityRebuildScope{ Confirmation=1, Routes=oldRoutes, Stops=oldStops, Selected=new[]{0,1}};
+            Entity stagedStop = new Entity(20);
+            Entity unconfirmedStop = new Entity(21);
+            foreach (var stop in new[]{stagedStop,unconfirmedStop})
+            {
+                fixture.EntityManager.StopTypes.Add(stop,new TransportStopData(TransportType.Bus,true));
+                fixture._roadsideStopQuery.Add(stop);
+            }
+            if (fixture.MatchesRebuildScope(scope,"confirmation"))
+                throw new Exception("Stale preview was accepted before the point of confirmation");
+
+            fixture.ConfirmedStops.Add(stagedStop,0);
+            Entity staged = Line(5,TransportType.Bus,20);
+            fixture._pendingRoutes.Add(new(staged,0));
+            if (sharedDuringAudit) Line(6,TransportType.Tram,16);
+            if (!fixture.MatchesRebuildScope(scope,"afterAudit",afterAudit:true) || scope.UnconfirmedStops!=1)
+                throw new Exception("An unconfirmed roadside sign or the new batch blocked the confirmed replacement");
+            Entity unconfirmedRoute = Line(7,TransportType.Bus,21);
+            if (fixture.MatchesRebuildScope(scope,"afterAudit",afterAudit:true))
+                throw new Exception("An unconfirmed bus route did not stop the citywide rebuild");
+            fixture.EntityManager.Types.Remove(unconfirmedRoute);
+
+            fixture._pendingRoutes.Clear();
+            fixture._activeRebuild=scope;
+            fixture.FinishCityRebuild(2);
+            var expectedStops = new HashSet<Entity>{new Entity(11)};
+            if (!retirementFails) expectedStops.Add(new Entity(12));
+            if (!sharedDuringAudit) expectedStops.Add(new Entity(16));
+            if (!fixture.EntityManager.DeletedStops.SetEquals(expectedStops) ||
+                !fixture.Live(tram) || !fixture.Live(staged) || fixture.Live(manual)!=retirementFails)
+                throw new Exception("Rebuild cleanup removed a retained line or a stop in use");
+            string reason=(string)fixture.RebuildResult.GetType().GetProperty("reason").GetValue(fixture.RebuildResult);
+            if (reason != (retirementFails||sharedDuringAudit?"rebuildIncomplete":"rebuildComplete"))
+                throw new Exception("Rebuild cleanup reported an incorrect result");
+        }
+        Check(false);
+        Check(true);
+        Check(false, sharedDuringAudit: true);
+        Console.WriteLine("PASS city rebuild rejects changed route sets, ignores unconfirmed signs after audit, preserves shared stops and handles failed retirements");
+    }

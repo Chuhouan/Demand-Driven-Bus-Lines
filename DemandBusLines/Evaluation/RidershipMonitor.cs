@@ -19,7 +19,7 @@ namespace DemandBusLines.Evaluation
         {
             public int Stops, Waiting, Vehicles, Aboard, BoardingVehicles;
             public bool Valid, Running, Crowded;
-            public float AverageWait, BusiestVehicleLoad;
+            public float AverageWait;
         }
 
         private PlannerSystem _planner;
@@ -122,8 +122,6 @@ namespace DemandBusLines.Evaluation
                         load.Vehicles++;
                         int onboard = 0, vehicleSeats = 0;
                         if (!_planner.VehicleLoad(vehicle, ref onboard, ref vehicleSeats)) completeReadings = false;
-                        if (vehicleSeats > 0)
-                            load.BusiestVehicleLoad = math.max(load.BusiestVehicleLoad, (float)onboard / vehicleSeats);
                         load.Aboard += onboard;
                         seats += vehicleSeats;
                         if (transport.TryGetComponent(vehicle, out PublicTransport bus) &&
@@ -138,23 +136,25 @@ namespace DemandBusLines.Evaluation
                 boarding += load.BoardingVehicles;
                 float cycle = MeasuredCycle(route, dwell, segments, paths, out float meters);
                 cycles[i] = cycle;
+                bool held=_planner.IsCapacityHeld(route);
+                int mode = _planner.FleetModeFor(route, HasManualVehicleCount(route, policies, policyModifiers));
+                if (held && mode!=PlannerSystem.AdaptiveFleet) _planner.RequestCapacityHold(route,false);
                 load.Running = cycle > 0f && (settings.m_Flags & RouteFlags.Complete) != 0 &&
-                    !RouteUtils.CheckOption(settings, RouteOption.Inactive) &&
+                    (held || !RouteUtils.CheckOption(settings, RouteOption.Inactive)) &&
                     !RouteUtils.CheckOption(settings, night ? RouteOption.Day : RouteOption.Night);
                 load.Crowded = load.Waiting >= 12 || load.AverageWait > waitGoal;
                 loads[i] = load;
-                if (!load.Running)
+                if (!load.Running || (held && _planner.DispatchSuspended))
                 {
-                    _planner.ObserveLoad(route,0,0,0,false,false,false,0,cycle,night,day,slot,load.BusiestVehicleLoad,ref requests[i]);
+                    _planner.ObserveLoad(route,0,0,0,false,false,false,0,cycle,night,day,slot,ref requests[i]);
                     reservedManaged+=load.Vehicles;
                     continue;
                 }
-                int mode = _planner.FleetModeFor(route, HasManualVehicleCount(route, policies, policyModifiers));
-                bool valid=completeReadings && load.Stops>=2 && load.Vehicles>0 && seats>0;
+                bool valid=!held && completeReadings && load.Stops>=2 && load.Vehicles>0 && seats>0;
                 if (mode == PlannerSystem.ManualFleet)
                 {
                     reservedManaged+=_planner.ReservedTarget(route,load.Vehicles);
-                    _planner.ObserveLoad(route,load.Aboard,seats,load.Waiting,valid,load.Crowded,false,0,cycle,night,day,slot,load.BusiestVehicleLoad,ref requests[i]);
+                    _planner.ObserveLoad(route,load.Aboard,seats,load.Waiting,valid,load.Crowded,false,0,cycle,night,day,slot,ref requests[i]);
                     continue;
                 }
                 int baseline = math.max(1, ServiceProfile.Decode(_planner.PlanFor(route, settings.m_OptionMask), night));
@@ -175,7 +175,7 @@ namespace DemandBusLines.Evaluation
                 requests[i] = new FleetBudget.Request { Baseline = baseline, Ceiling = baseline,
                     Meters=meters, Actual=load.Vehicles, Pressure = demand >= 0.5f ? demand : 0f };
                 _planner.ObserveLoad(route,load.Aboard,seats,load.Waiting,valid,load.Crowded,mode==PlannerSystem.AdaptiveFleet,
-                    (int)math.ceil(cycle/math.max(1f,defaultInterval)),cycle,night,day,slot,load.BusiestVehicleLoad,ref requests[i]);
+                    (int)math.ceil(cycle/math.max(1f,defaultInterval)),cycle,night,day,slot,ref requests[i]);
             }
             var previous = _pressure;
             _pressure = _nextPressure;
@@ -193,6 +193,9 @@ namespace DemandBusLines.Evaluation
                 int wanted = requests[i].Target;
                 LineLoad load = loads[i];
                 if (!load.Valid) continue;
+                if(requests[i].Adjustable) _planner.RequestCapacityHold(routes[i],wanted==0);
+                if(_planner.IsCapacityHeld(routes[i]) || (requests[i].Adjustable&&wanted==0))
+                    load.Running=false;
                 _planner.ObserveAllocation(routes[i],requests[i]);
                 _planner.RecordOperation(routes[i], new OperationSample
                 {
@@ -216,13 +219,13 @@ namespace DemandBusLines.Evaluation
                 // Native worker synchronization and a citywide path scan are diagnostic
                 // tools, never prerequisites for the automatic service controller.
                 if (_planner.DeepDiagnostics) LogPassengerPaths();
-                ModEntry.Log.Info($"Ridership: {lineCount} lines, {totalVehicles} buses on {withVehicles} lines, {totalAboard} passengers aboard, {boarding} buses boarding. {totalWaiting} waiting (largest queue {longestQueue}, current mean {mean:F1} game min). Fleet target {target}, {available} available depot slots ({capacity} operating, {reserved} reserved for manual and other routes), {aboveBaseline} extra buses for queues, {adjusted} intervals changed.");
+                ModEntry.Log.Info($"Ridership: {lineCount} lines, {totalVehicles} buses on {withVehicles} lines, {totalAboard} passengers aboard, {boarding} buses boarding. {totalWaiting} waiting (largest queue {longestQueue}, current mean {mean:F1} game min). Fleet target {target}, {available} available depot slots ({capacity} operating, {reserved} reserved for manual and other routes), {aboveBaseline} buses above base service, {adjusted} intervals changed.");
                 int requestedBeforeAllocation = 0;
                 foreach (var request in requests) requestedBeforeAllocation += request.Desired;
                 if (requestedBeforeAllocation > available)
                     ModEntry.Log.Info($"Fleet demand before allocation: {requestedBeforeAllocation} buses for {available} slots; assigned target {target}.");
-                if (target > available)
-                    ModEntry.Log.Info($"Fleet shortfall: {available} depot slots for the requested {target} buses.");
+                if (requestedBeforeAllocation > available)
+                    ModEntry.Log.Info($"Fleet shortfall: {available} slots, {requestedBeforeAllocation} requested, {target} assigned including fixed service.");
                 var numbers = GetComponentLookup<RouteNumber>(true);
                 for (int rank = 0; rank < 3; rank++)
                 {
@@ -237,7 +240,7 @@ namespace DemandBusLines.Evaluation
                     if (busiest < 0) break;
                     LineLoad load = loads[busiest];
                     int number = numbers.TryGetComponent(routes[busiest], out RouteNumber lineNumber) ? lineNumber.m_Number : 0;
-                    ModEntry.Log.Info($"Busy route #{number}: {load.Stops} stops, {load.Waiting} waiting, {load.Aboard} aboard, buses {load.Vehicles}/{requests[busiest].Target} assigned/target, need {requests[busiest].Desired}, capacity {requests[busiest].Seats}, baseline {requests[busiest].Baseline}, measured cycle {GameUnits.ToMinutes(cycles[busiest]):F1} game min.");
+                    ModEntry.Log.Info($"Busy route #{number}: {load.Stops} stops, {load.Waiting} waiting, {load.Aboard} aboard, buses {load.Vehicles}/{requests[busiest].Target} assigned/target, need {requests[busiest].Desired}, capacity {requests[busiest].Seats}, baseline {requests[busiest].Baseline}, limit {requests[busiest].Ceiling}, meters {requests[busiest].Meters:F0}, measured cycle {GameUnits.ToMinutes(cycles[busiest]):F1} game min.");
                     loads[busiest].Waiting = 0;
                 }
             }
@@ -274,7 +277,7 @@ namespace DemandBusLines.Evaluation
             return cycle;
         }
 
-        private static bool SetInterval(Entity route, float factor, BufferLookup<RouteModifier> modifiers)
+        internal static bool SetInterval(Entity route, float factor, BufferLookup<RouteModifier> modifiers)
         {
             int index = (int)RouteModifierType.VehicleInterval;
             if (!modifiers.TryGetBuffer(route, out DynamicBuffer<RouteModifier> buffer)) return false;

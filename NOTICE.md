@@ -8,6 +8,6 @@ in the MIT grant; install the game and obtain the official modding toolchain
 separately. Promotional screenshots and thumbnail in Properties are not
 covered by the MIT grant insofar as they contain third-party content.
 
-The pre-existing 0.11.28 Windows runtime ZIP is retained as a separate
-distribution artifact. The current source snapshot identifies itself as
-0.11.0 and is not asserted to reproduce that newer ZIP byte-for-byte.
+The existing Windows ZIP and the source tree use internal version 0.11.28.
+Paradox Mods lists the corresponding release as 0.11.0 (171883, revision 5).
+See [Development](DEVELOPMENT.md) for the build comparison.

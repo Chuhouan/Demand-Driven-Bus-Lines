@@ -23,6 +23,7 @@ namespace DemandBusLines.Planning
         internal int Effective(int city) => Mode<0 ? city : Mode;
         internal static int Samples(int hours) => (hours*128+23)/24;
         internal int FleetLimit, QueueChecks;
+        internal int PriorLoad, OlderLoad, ProvenFleet, QueuePercent;
         internal bool? PreviousNight;
         private const int SlotsPerDay = 128;
         private readonly Dictionary<int, (int day, int passengers)> _loads =
@@ -70,7 +71,7 @@ namespace DemandBusLines.Planning
                     _loads[key] = (day, passengers);
             }
         }
-        internal void Observe(uint frame,int hours,int protection,int threshold,int used,int capacity,int waiting,bool valid,bool crowded)
+        internal void Observe(uint frame,int hours,int protection,int threshold,int used,int capacity,int waiting,bool valid,bool crowded,int peakLimit=-1,int queueLimit=10)
         {
             if(unchecked(frame-LastFrame)!=2048) {Grace=0;Quiet=0;}
             LastFrame=frame;
@@ -82,10 +83,10 @@ namespace DemandBusLines.Planning
             if(Readings.Count>=896)Readings.Dequeue();
             Readings.Enqueue(sample);
             Quiet=sample<25 ? Math.Min(Quiet+1,128) : 0;
-            Recheck(hours,protection,threshold);
+            Recheck(hours,protection,threshold,peakLimit,queueLimit);
             Grace=Low ? Math.Min(Grace+1,128) : 0;
         }
-        internal void Recheck(int hours,int protection,int threshold)
+        internal void Recheck(int hours,int protection,int threshold,int peakLimit=-1,int queueLimit=10)
         {
             int count=Samples(hours), n=Math.Min(count,Readings.Count), sum=0, skip=Readings.Count-n;
             Peak=0; int queues=0;
@@ -98,7 +99,9 @@ namespace DemandBusLines.Planning
             }
             Mean=n==0?0:(sum+n-1)/n;
             Ready=Valid && n==count && Age>=Samples(protection);
-            Low=Ready && sum<threshold*n && Peak<Math.Max(30,threshold*2) && queues*10<=n;
+            QueuePercent=n==0?0:(100*queues+n-1)/n;
+            int peakCutoff=peakLimit<0 ? Math.Max(30,threshold*2) : peakLimit;
+            Low=Ready && sum<threshold*n && (peakCutoff==0 || Peak<peakCutoff) && queues*100<=queueLimit*n;
         }
         internal bool ReviewAlternative(Entity alternative,uint now)
         {
@@ -115,6 +118,8 @@ namespace DemandBusLines.Planning
     {
         internal int Price=8, Review, Hours=24, Protection=12, Threshold=10, Priority=1;
         internal bool Balance, Withdraw;
+        internal int PeakLimit=-1, QueueLimit=10;
+        internal int PeakSetting => PeakLimit<0 ? Math.Max(30,Threshold*2) : PeakLimit;
         internal readonly Dictionary<Entity,LineUsage> Lines=new Dictionary<Entity,LineUsage>();
         internal static bool Covers(Entity[] calls, Entity[] other)
         {
@@ -145,8 +150,11 @@ namespace DemandBusLines.Planning
                 foreach(var value in m.Readings)w.Write(value);
                 m.WriteFleet(w);
             }
+            // Version 7 appends the two review limits after all version 6 records.
+            w.Write(PeakLimit);
+            w.Write(QueueLimit);
         }
-        internal void Load<T>(T r, bool fleet) where T:IReader
+        internal void Load<T>(T r, bool fleet, bool readLimits=false) where T:IReader
         {
             r.Read(out Price);r.Read(out Review);r.Read(out Hours);r.Read(out Protection);r.Read(out Threshold);r.Read(out Priority);
             r.Read(out Balance);r.Read(out Withdraw);
@@ -159,9 +167,19 @@ namespace DemandBusLines.Planning
                 r.Read(out int n);
                 for(int j=0;j<n;j++){r.Read(out int v);if(j>=n-896)m.Readings.Enqueue(v);}
                 if (fleet) m.ReadFleet(r);
-                m.Recheck(Hours,Protection,Threshold);
                 if(key!=Entity.Null)Lines[key]=m;
             }
+            PeakLimit=-1;
+            QueueLimit=10;
+            if(readLimits)
+            {
+                r.Read(out int peak);
+                r.Read(out int queue);
+                if(peak>=-1 && peak<=100) PeakLimit=peak;
+                if(queue>=0 && queue<=100) QueueLimit=queue;
+            }
+            foreach(var line in Lines.Values)
+                line.Recheck(Hours,Protection,Threshold,PeakLimit,QueueLimit);
         }
     }
     public partial class PlannerSystem

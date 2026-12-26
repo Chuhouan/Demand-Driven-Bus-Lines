@@ -16,8 +16,10 @@ namespace DemandBusLines.Planning
         private JourneyCoverage _sizingCoverage;
         private NetworkDesign.SelectionImpact _sizingImpact;
         private bool _sizingReplace;
+        private int? _sizingForecast;
         private IEnumerator<int> _selectionWork;
         internal string SelectionJson { get; private set; } = "{}";
+        internal bool SelectionEstimateFailed { get; private set; }
         internal bool CanCancel => _building==null && IsBusy && (_previewMode || _applyPreview) &&
             _stage != Stage.Retire && _stage != Stage.RemoveStops;
         internal void RequestCancel() { if (CanCancel) _cancelRequested = true; }
@@ -41,7 +43,9 @@ namespace DemandBusLines.Planning
             _sizingIds = null;
             _sizingCoverage = null;
             _sizingImpact = null;
+            _sizingForecast = null;
             SelectionJson = "{}";
+            SelectionEstimateFailed = false;
         }
 
         internal void ScheduleSelection(int token, int[] ids, bool replace = false)
@@ -49,6 +53,7 @@ namespace DemandBusLines.Planning
             if (IsBusy || !_previewMode || _previewStale || _previewScenario?.Token != token ||
                 ids == null || ids.Length > _previewIds.Count || !ids.All(_previewIds.Contains) ||
                 ids.Distinct().Count() != ids.Length) return;
+            replace |= _cityRebuildPreview;
             if (_sizingToken == token && _sizingIds != null && _sizingReplace == replace &&
                 _sizingIds.SequenceEqual(ids)) return;
             StopSizing();
@@ -57,11 +62,14 @@ namespace DemandBusLines.Planning
             _sizingIds = new List<int>(ids);
             _sizingCoverage = new JourneyCoverage();
             _sizingImpact = new NetworkDesign.SelectionImpact();
+            Action<int> forecast = null;
+            if (_planOptions.ShowTransferForecast && !_backgroundPreview && !_automaticPlan && _corridors.ObservedTotal > 0)
+                forecast = value => _sizingForecast = value;
             _selectionWork = NetworkDesign.SizeSelection(_graph, _search, _corridors.SelectionTrips,
                 _allLines, _allStops, _sizingIds, _previewMeasures.ToDictionary(x => x.Index, x => x.Lengths),
                 _scale, _planOptions.MaxDetourRatio, DefaultInterval, DefaultStopDuration, _planOptions.TimeOfDayFleet,
                 _sizingCoverage, _planOptions.CoverageTarget, _corridors.ObservedTotal, _corridors.UnroutedWeight,
-                _baseline, replace, _sizingImpact).GetEnumerator();
+                _baseline, replace, _sizingImpact, forecast).GetEnumerator();
         }
 
         private bool StepSelection()
@@ -72,6 +80,9 @@ namespace DemandBusLines.Planning
             var comparison = JsonConvert.SerializeObject(new
             {
                 replace = _sizingReplace,
+                availableSlots = _cityFleetMode==AdaptiveFleet && !DispatchSuspended
+                    ? (_cityRebuildPreview ? BusDepotCapacity() : IncomingSlots(_emitted.AsArray().ToArray(),_sizingReplace,out _)) : -1,
+                currentNight = Demand.DemandSampler.IsNight(_time.normalizedTime),
                 baselineLines = _baseline?.Lines.Count ?? 0,
                 baselineSkipped = _baseline?.Skipped ?? 0,
                 retainedLines = impact.RetainedLines,
@@ -81,12 +92,11 @@ namespace DemandBusLines.Planning
                 combinedWeighted = math.round(impact.AfterPercent * 100f) / 100f,
                 gained = impact.Gained,
                 lost = impact.Lost,
-                nowTransfer = impact.NowTransfer,
-                nowDirect = impact.NowDirect,
+                predictedTransfers = _sizingForecast,
                 duplicated = impact.Duplicated,
                 contributions = _sizingIds.Select((id, i) => new
                 {
-                    id, assigned = impact.Assigned[i], transfers = impact.TransferTrips[i],
+                    id, assigned = impact.Assigned[i],
                     dayBuses = _allLines[id].DayBuses, nightBuses = _allLines[id].NightBuses,
                     unique = impact.Unique[i], weighted = math.round(impact.Weighted[i] * 100f) / 100f,
                     duplicate = impact.Duplicate[i]
@@ -98,7 +108,7 @@ namespace DemandBusLines.Planning
             return true;
         }
 
-        private void AbortPlan(PlannerStatus status)
+        private void AbortPlan(PlannerStatus status, string rebuildReason = null)
         {
             _cancelRequested = false;
             if (_applyPreview)
@@ -117,7 +127,15 @@ namespace DemandBusLines.Planning
                 try { _stopWriter.CancelBatch(); }
                 catch (Exception ex) { ModEntry.Log.Error($"Could not clean up unused new stops: {ex}"); }
             }
+            var rebuild = _activeRebuild;
             ResetPreview();
+            if (rebuild != null)
+            {
+                _passengerDrafts.Clear();
+                string reason = rebuildReason ?? (status == PlannerStatus.Cancelled ? "rebuildCancelled" :
+                    status == PlannerStatus.PassengerCheckFailed ? "rebuildPassengerCheckFailed" : "rebuildStopped");
+                ReportCityRebuild(rebuild, reason);
+            }
             FinishPreview(status);
             RestoreActiveFleetTarget();
         }

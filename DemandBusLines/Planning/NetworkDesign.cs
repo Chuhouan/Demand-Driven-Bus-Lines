@@ -366,7 +366,7 @@ namespace DemandBusLines.Planning
                 coverageIndices.Add(line.CoverageIndex);
                 lines.Add(line);
             }
-            if (coverage != null)
+            if (coverage != null && !scale.DirectOnly)
             {
                 for (int first = 0; first < kept.Count; first++)
                 for (int second = 0; second < kept.Count; second++)
@@ -484,6 +484,24 @@ namespace DemandBusLines.Planning
             int firstReserve = int.MaxValue, int automaticLimit = 0, float maxOverlap = 1f, bool preview = false,
             bool playerSelected = false, Baseline baseline = null)
         {
+            List<int> selected = null;
+            JourneyCoverage.Result result = default;
+            foreach (int step in MeasureVerifiedSteps(graph, search, trips, lines, resolvedSites, routes, scale, detour,
+                coverage, interval, dwell, periods, requested, (r, ids) => { result = r; selected = ids; },
+                coverageTarget, recordedObserved, unroutedWeight, firstReserve, automaticLimit, maxOverlap, preview, playerSelected, baseline)) { }
+            chosen = selected;
+            return result;
+        }
+
+        internal static IEnumerable<int> MeasureVerifiedSteps(RoadGraph graph, PathSearch search,
+            NativeArray<RoutedTrip> trips, NativeList<PlannedLine> lines, NativeList<RoadsideStop> resolvedSites,
+            IReadOnlyList<(int Index, float[] Lengths)> routes, NetworkScale scale, float detour, JourneyCoverage coverage,
+            float interval, float dwell, bool periods, int requested,
+            System.Action<JourneyCoverage.Result, List<int>> complete,
+            float coverageTarget = JourneyCoverage.MinimumPercent, int recordedObserved = 0, float unroutedWeight = 0f,
+            int firstReserve = int.MaxValue, int automaticLimit = 0, float maxOverlap = 1f, bool preview = false,
+            bool playerSelected = false, Baseline baseline = null, bool directGapsOnly = false)
+        {
             coverage.Begin(trips, coverageTarget, recordedObserved, unroutedWeight);
             var candidates = new List<Candidate>(routes.Count);
             var stations = new Dictionary<RoadsideStop, Station>();
@@ -491,12 +509,15 @@ namespace DemandBusLines.Planning
             var routeIndices = new List<int>(routes.Count);
             var reserves = new List<Candidate>();
             var reserveIndices = new List<int>();
-            using var path = new NativeList<int>(256, Allocator.Temp);
-            using var nearby = new NativeList<int>(64, Allocator.Temp);
             foreach (var route in routes)
             {
-                Candidate candidate = ModelLine(graph, search, lines[route.Index], resolvedSites, scale, detour,
-                    stations, path, nearby, out _, out _, route.Lengths, firstReserve != int.MaxValue);
+                yield return route.Index;
+                if (directGapsOnly && baseline.Duplicate(lines[route.Index], resolvedSites, false, graph.BlockLength)) continue;
+                Candidate candidate;
+                using (var path = new NativeList<int>(256, Allocator.Temp))
+                using (var nearby = new NativeList<int>(64, Allocator.Temp))
+                    candidate = ModelLine(graph, search, lines[route.Index], resolvedSites, scale, detour,
+                        stations, path, nearby, out _, out _, route.Lengths, firstReserve != int.MaxValue);
                 if (candidate == null) continue;
                 PrepareTrips(candidate, trips, scale, detour);
                 if (playerSelected || route.Index < firstReserve)
@@ -510,15 +531,16 @@ namespace DemandBusLines.Planning
                     reserves.Add(candidate);
                 }
             }
-            chosen = routeIndices;
+            var chosen = routeIndices;
             // For an append recommendation compare all shortlisted lines before
             // trimming the list. A reserve can fill a gap while a trunk duplicates
             // an existing line. Manual choices never take this branch.
             bool incremental = preview && !playerSelected && requested > 0 &&
-                baseline?.All != null && baseline.Lines.Count > 0;
+                baseline?.All != null && (directGapsOnly || baseline.Lines.Count > 0);
             if (requested > 0 && !playerSelected && !incremental)
             {
-                var ranked = RankVerified(candidates, trips, graph, scale, detour, requested);
+                var ranked = new List<int>();
+                foreach (int step in RankVerifiedSteps(candidates, trips, graph, scale, detour, requested, ranked)) yield return step;
                 var selected = new List<Candidate>(ranked.Count);
                 chosen = new List<int>(ranked.Count);
                 foreach (int index in ranked)
@@ -535,8 +557,9 @@ namespace DemandBusLines.Planning
                 int room = limit - candidates.Count;
                 int reserveLimit = requested > 0 ? reserves.Count : room;
                 var groupEnds = requested > 0 ? new List<int>() : null;
-                List<int> ranked = RankReserves(reserves, candidates, trips, graph, scale, detour,
-                    maxOverlap, reserveLimit, alternatives: false, groupEnds: groupEnds);
+                var ranked = new List<int>();
+                foreach (int step in RankReserveSteps(reserves, candidates, trips, graph, scale, detour,
+                    maxOverlap, reserveLimit, ranked, alternatives: false, groupEnds: groupEnds)) yield return step;
                 int included = groupEnds == null ? ranked.Count : math.max(0, groupEnds.FindLast(end => end <= room));
                 for (int i = 0; i < included; i++) chosen.Add(reserveIndices[ranked[i]]);
                 // A transfer pair only provides its ranked benefit if both routes fit.
@@ -544,7 +567,9 @@ namespace DemandBusLines.Planning
             }
             if (incremental)
             {
-                var ranked = RankVerified(candidates, trips, graph, scale, detour, requested, baseline.Ranking ?? baseline.All);
+                var ranked = new List<int>();
+                foreach (int step in RankVerifiedSteps(candidates, trips, graph, scale, detour, requested,
+                    ranked, directGapsOnly ? baseline.All : baseline.Ranking ?? baseline.All, directGapsOnly)) yield return step;
                 var selected = new List<Candidate>(ranked.Count);
                 var ids = new List<int>(ranked.Count);
                 foreach (int index in ranked)
@@ -556,11 +581,14 @@ namespace DemandBusLines.Planning
                 chosen = ids;
             }
             foreach (Candidate candidate in candidates) indices.Add(coverage.KeepLine(candidate.DirectCost));
-            for (int first = 0; first < candidates.Count; first++)
+            for (int first = 0; !directGapsOnly && first < candidates.Count; first++)
             for (int second = 0; second < candidates.Count; second++)
                 if (first != second)
+                {
                     coverage.KeepTransfer(indices[first], indices[second],
                         TransferCosts(candidates[first], candidates[second], trips, graph, scale, detour));
+                    yield return -1;
+                }
             JourneyCoverage.Result result = coverage.Report(indices, approved: !preview);
             if (!preview && (result.MeetsTarget || requested > 0))
             {
@@ -568,7 +596,7 @@ namespace DemandBusLines.Planning
                 SizeFleet(candidates, interval, dwell, periods);
                 for (int i = 0; i < candidates.Count; i++) lines[chosen[i]] = candidates[i].Line;
             }
-            return result;
+            complete(result, chosen);
         }
 
         internal static List<PlannedLine> ShortlistReserves(RoadGraph graph, PathSearch search,
@@ -577,24 +605,43 @@ namespace DemandBusLines.Planning
             List<PlannedLine> alternatives, NativeList<RoadsideStop> sites, NetworkScale scale, PlannerOptions options, int limit,
             bool allowPairs = true, System.Func<RoadsideStop, RoadsideStop, bool> repeatedFailure = null)
         {
+            var shortlist = new List<PlannedLine>();
+            foreach (int step in ShortlistReserveSteps(graph, search, trips, lines, resolvedSites, routes, approved,
+                alternatives, sites, scale, options, limit, shortlist, allowPairs, repeatedFailure)) { }
+            return shortlist;
+        }
+
+        internal static IEnumerable<int> ShortlistReserveSteps(RoadGraph graph, PathSearch search,
+            NativeArray<RoutedTrip> trips, NativeList<PlannedLine> lines, NativeList<RoadsideStop> resolvedSites,
+            IReadOnlyList<(int Index, float[] Lengths)> routes, HashSet<int> approved,
+            List<PlannedLine> alternatives, NativeList<RoadsideStop> sites, NetworkScale scale, PlannerOptions options, int limit,
+            List<PlannedLine> shortlist, bool allowPairs = true,
+            System.Func<RoadsideStop, RoadsideStop, bool> repeatedFailure = null)
+        {
             var primary = new List<Candidate>(approved.Count);
             var reserves = new List<Candidate>(alternatives.Count);
             var stations = new Dictionary<RoadsideStop, Station>();
-            using var path = new NativeList<int>(256, Allocator.Temp);
-            using var nearby = new NativeList<int>(64, Allocator.Temp);
             foreach (var route in routes)
             {
                 if (!approved.Contains(route.Index)) continue;
-                Candidate candidate = ModelLine(graph, search, lines[route.Index], resolvedSites, scale, options.MaxDetourRatio,
-                    stations, path, nearby, out _, out _, route.Lengths, mapStreets: true);
+                yield return route.Index;
+                Candidate candidate;
+                using (var path = new NativeList<int>(256, Allocator.Temp))
+                using (var nearby = new NativeList<int>(64, Allocator.Temp))
+                    candidate = ModelLine(graph, search, lines[route.Index], resolvedSites, scale, options.MaxDetourRatio,
+                        stations, path, nearby, out _, out _, route.Lengths, mapStreets: true);
                 if (candidate == null) continue;
                 PrepareTrips(candidate, trips, scale, options.MaxDetourRatio);
                 primary.Add(candidate);
             }
             foreach (PlannedLine line in alternatives)
             {
-                Candidate candidate = ModelLine(graph, search, line, sites, scale, options.MaxDetourRatio,
-                    stations, path, nearby, out _, out _);
+                yield return -1;
+                Candidate candidate;
+                using (var path = new NativeList<int>(256, Allocator.Temp))
+                using (var nearby = new NativeList<int>(64, Allocator.Temp))
+                    candidate = ModelLine(graph, search, line, sites, scale, options.MaxDetourRatio,
+                        stations, path, nearby, out _, out _);
                 if (candidate == null) continue;
                 PrepareTrips(candidate, trips, scale, options.MaxDetourRatio);
                 if (repeatedFailure != null)
@@ -604,28 +651,29 @@ namespace DemandBusLines.Planning
                 reserves.Add(candidate);
             }
 
-            var shortlist = new List<PlannedLine>();
-            foreach (int index in RankReserves(reserves, primary, trips, graph, scale, options.MaxDetourRatio,
-                options.MaxRouteOverlap, limit, alternatives: true, allowPairs: allowPairs))
-                shortlist.Add(reserves[index].Line);
-            return shortlist;
+            var ranked = new List<int>();
+            foreach (int step in RankReserveSteps(reserves, primary, trips, graph, scale, options.MaxDetourRatio,
+                options.MaxRouteOverlap, limit, ranked, alternatives: true, allowPairs: allowPairs)) yield return step;
+            foreach (int index in ranked) shortlist.Add(reserves[index].Line);
         }
 
-        private static List<int> RankReserves(List<Candidate> reserves, List<Candidate> primary,
+        private static IEnumerable<int> RankReserveSteps(List<Candidate> reserves, List<Candidate> primary,
             NativeArray<RoutedTrip> trips, RoadGraph graph, NetworkScale scale, float detour, float maxOverlap,
-            int limit, bool alternatives, bool allowPairs = true, List<int> groupEnds = null)
+            int limit, List<int> chosen, bool alternatives, bool allowPairs = true, List<int> groupEnds = null)
         {
-            var chosen = new List<int>();
-            if (limit <= 0) return chosen;
+            if (limit <= 0) yield break;
             var covered = new bool[trips.Length];
             foreach (Candidate line in primary)
             {
                 for (int i = 0; i < trips.Length; i++)
                     covered[i] |= !float.IsPositiveInfinity(line.DirectCost[i]);
                 foreach (Candidate other in primary)
-                    if (line != other)
-                        foreach (int trip in TransferCosts(line, other, trips, graph, scale, detour).Keys)
-                            covered[trip] = true;
+                {
+                    if (line == other) continue;
+                    foreach (int trip in TransferCosts(line, other, trips, graph, scale, detour).Keys)
+                        covered[trip] = true;
+                    yield return -1;
+                }
             }
             var gains = new HashSet<int>[reserves.Count];
             for (int i = 0; i < reserves.Count; i++)
@@ -636,14 +684,18 @@ namespace DemandBusLines.Planning
                 for (int trip = 0; trip < trips.Length; trip++)
                     if (!covered[trip] && !float.IsPositiveInfinity(line.DirectCost[trip])) gained.Add(trip);
                 foreach (Candidate partner in primary)
+                {
                     AddReserveTransfers(line, partner, trips, graph, scale, detour, covered, gained);
+                    yield return -1;
+                }
                 gains[i] = gained;
             }
             var claims = new int[trips.Length];
             float[] priorities = DemandPriorities(trips);
-            var bundles = allowPairs && !scale.DirectOnly && limit >= 2
-                ? FindReserveBundles(reserves, gains, covered, priorities, trips, graph, scale, detour, maxOverlap)
-                : new List<(int First, int Second, HashSet<int> Transfers)>();
+            var bundles = new List<(int First, int Second, HashSet<int> Transfers)>();
+            if (allowPairs && !scale.DirectOnly && limit >= 2)
+                foreach (var bundle in ReserveBundleSteps(reserves, gains, covered, priorities, trips, graph, scale, detour, maxOverlap, bundles))
+                    yield return bundle;
             var bundleTrips = new HashSet<int>();
             while (chosen.Count < limit)
             {
@@ -708,6 +760,7 @@ namespace DemandBusLines.Planning
                     if (alternatives) claims[trip]++;
                     else covered[trip] = true;
                 }
+                yield return best;
                 if (alternatives) continue;
                 Candidate selected = reserves[best];
                 primary.Add(selected);
@@ -725,14 +778,14 @@ namespace DemandBusLines.Planning
                     AddReserveTransfers(line, selected, trips, graph, scale, detour, covered, gains[i]);
                     if (partnerIndex >= 0)
                         AddReserveTransfers(line, reserves[partnerIndex], trips, graph, scale, detour, covered, gains[i]);
+                    yield return i;
                 }
             }
-            return chosen;
         }
 
-        private static List<(int First, int Second, HashSet<int> Transfers)> FindReserveBundles(List<Candidate> reserves,
+        private static IEnumerable<int> ReserveBundleSteps(List<Candidate> reserves,
             HashSet<int>[] gains, bool[] covered, float[] priorities, NativeArray<RoutedTrip> trips, RoadGraph graph,
-            NetworkScale scale, float detour, float maxOverlap)
+            NetworkScale scale, float detour, float maxOverlap, List<(int First, int Second, HashSet<int> Transfers)> bundles)
         {
             var eligible = new List<(int Index, float Gain)>();
             for (int i = 0; i < gains.Length; i++)
@@ -750,7 +803,6 @@ namespace DemandBusLines.Planning
             });
             // Keep bundle search bounded even when the city has hundreds of alternatives.
             int count = math.min(20, eligible.Count);
-            var bundles = new List<(int First, int Second, HashSet<int> Transfers)>();
             for (int i = 0; i < count; i++)
             for (int j = i + 1; j < count; j++)
             {
@@ -761,8 +813,8 @@ namespace DemandBusLines.Planning
                 transfers.ExceptWith(gains[first]);
                 transfers.ExceptWith(gains[second]);
                 if (transfers.Count > 0) bundles.Add((first, second, transfers));
+                yield return first;
             }
-            return bundles;
         }
 
         private static void AddReserveTransfers(Candidate line, Candidate partner, NativeArray<RoutedTrip> trips,
@@ -774,10 +826,9 @@ namespace DemandBusLines.Planning
                 if (!covered[trip]) gained.Add(trip);
         }
 
-        private static List<int> RankVerified(List<Candidate> candidates, NativeArray<RoutedTrip> trips, RoadGraph graph,
-            NetworkScale scale, float detour, int requested, float[] existing = null)
+        private static IEnumerable<int> RankVerifiedSteps(List<Candidate> candidates, NativeArray<RoutedTrip> trips, RoadGraph graph,
+            NetworkScale scale, float detour, int requested, List<int> selected, float[] existing = null, bool directGapsOnly = false)
         {
-            var selected = new List<int>();
             var used = new bool[candidates.Count];
             var bestCosts = new float[trips.Length];
             var current = new float[trips.Length];
@@ -795,30 +846,38 @@ namespace DemandBusLines.Planning
                     System.Array.Copy(candidate.DirectCost, costs, costs.Length);
                     foreach (int picked in selected)
                     {
+                        if (directGapsOnly) break;
                         Candidate partner = candidates[picked];
                         foreach (var itinerary in TransferCosts(candidate, partner, trips, graph, scale, detour))
                             costs[itinerary.Key] = math.min(costs[itinerary.Key], itinerary.Value);
                         foreach (var itinerary in TransferCosts(partner, candidate, trips, graph, scale, detour))
                             costs[itinerary.Key] = math.min(costs[itinerary.Key], itinerary.Value);
+                        yield return picked;
                     }
                     float gain = 0f;
                     for (int j = 0; j < current.Length; j++)
                     {
                         if (costs[j] >= current[j]) continue;
+                        if (directGapsOnly)
+                        {
+                            if (float.IsPositiveInfinity(current[j])) gain += trips[j].Observed;
+                            continue;
+                        }
                         float factor = existing != null && !float.IsPositiveInfinity(existing[j]) ? 0.1f : 1f;
                         gain += factor * priorities[j] * (float.IsPositiveInfinity(current[j]) ? 1f :
                             (current[j] - costs[j]) / math.max(1f, current[j]));
                     }
+                    yield return i;
                     if (gain <= bestGain) continue;
                     bestGain = gain;
                     best = i;
                     System.Array.Copy(costs, bestCosts, costs.Length);
                 }
+                if (directGapsOnly && bestGain <= 0f) yield break;
                 selected.Add(best);
                 used[best] = true;
                 for (int j = 0; j < current.Length; j++) current[j] = math.min(current[j], bestCosts[j]);
             }
-            return selected;
         }
 
         private static int FindTransferSeed(List<Candidate> candidates, List<int> feasible, float[] lowest, float[] priorities,
@@ -1154,7 +1213,7 @@ namespace DemandBusLines.Planning
             IReadOnlyDictionary<int, float[]> lengths, NetworkScale scale, float detour,
             float interval, float dwell, bool periods, JourneyCoverage coverage,
             float target, int observed, float unrouted, Baseline baseline = null, bool replace = false,
-            SelectionImpact impact = null)
+            SelectionImpact impact = null, System.Action<int> transferForecast = null)
         {
             var selected = new List<Candidate>(ids.Count);
             var stations = new Dictionary<RoadsideStop, Station>();
@@ -1256,6 +1315,36 @@ namespace DemandBusLines.Planning
                         }
                     }
                 }
+            }
+            if (scale.DirectOnly && transferForecast != null)
+            {
+                var network = selected.FindAll(candidate => candidate != null);
+                int newCount = network.Count;
+                if (baseline != null)
+                    foreach (var prior in baseline.Lines)
+                        if (!replace || !prior.Removable) network.Add(prior.Model);
+
+                // Count sampled trips modeled to gain a single transfer option
+                // involving a selected line, only when no direct service exists.
+                // Keep this result separate from assignment, coverage and fleet sizing.
+                var forecast = new HashSet<int>();
+                NetworkScale forecastScale = scale;
+                forecastScale.DirectOnly = false;
+                for (int i = 0; i < network.Count; i++)
+                {
+                    int partners = i < newCount ? network.Count : newCount;
+                    for (int j = 0; j < partners; j++)
+                    {
+                        if (i == j) continue;
+                        yield return -1;
+                        foreach (int trip in TransferCosts(network[i], network[j], trips, graph, forecastScale, detour).Keys)
+                            if (float.IsPositiveInfinity(best[trip]) && trips[trip].Observed > 0) forecast.Add(trip);
+                        network[i].TransferCosts.Clear();
+                    }
+                }
+                int observedWithTransfer = 0;
+                foreach (int trip in forecast) observedWithTransfer += trips[trip].Observed;
+                transferForecast(observedWithTransfer);
             }
             impact?.Finish(trips, baseline?.All, unrouted, baseline?.Direct);
             for (int k = 0; k < trips.Length; k++)

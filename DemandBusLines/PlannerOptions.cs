@@ -25,27 +25,34 @@ namespace DemandBusLines
         // ---- demand sampling ----
 
         [SettingsUISection("Demand"), SettingsUISlider(min = 0, max = 4, step = 0.25f)]
+        [SettingsUIHidden]
         public float JobWeight { get; set; } = 1f;
 
         [SettingsUISection("Demand"), SettingsUISlider(min = 0, max = 4, step = 0.25f)]
+        [SettingsUIHidden]
         public float SchoolWeight { get; set; } = 0.5f;
 
         [SettingsUISection("Demand"), SettingsUISlider(min = 0, max = 100, step = 5)]
         public int ObservedShare { get; set; } = 80;
 
         [SettingsUISection("Demand"), SettingsUISlider(min = 0, max = 4, step = 0.25f)]
+        [SettingsUIHidden]
         public float ObservedWorkWeight { get; set; } = 1f;
 
         [SettingsUISection("Demand"), SettingsUISlider(min = 0, max = 4, step = 0.25f)]
+        [SettingsUIHidden]
         public float ObservedSchoolWeight { get; set; } = 1f;
 
         [SettingsUISection("Demand"), SettingsUISlider(min = 0, max = 4, step = 0.25f)]
+        [SettingsUIHidden]
         public float ObservedShoppingWeight { get; set; } = 1f;
 
         [SettingsUISection("Demand"), SettingsUISlider(min = 0, max = 4, step = 0.25f)]
+        [SettingsUIHidden]
         public float ObservedLeisureWeight { get; set; } = 1f;
 
         [SettingsUISection("Demand"), SettingsUISlider(min = 0, max = 4, step = 0.25f)]
+        [SettingsUIHidden]
         public float ObservedHomeWeight { get; set; } = 1f;
 
         [SettingsUISection("Network"), SettingsUISlider(min = 0, max = 100, step = 5)]
@@ -53,7 +60,10 @@ namespace DemandBusLines
         public int CoverageTarget { get; set; } = 50;
 
         [SettingsUISection("Network")]
-        public bool DirectOnly { get; set; }
+        public bool ShowTransferForecast { get; set; }
+
+        [SettingsUISection("Network"), SettingsUIHidden]
+        public bool UseRoadNames { get; set; } = true;
 
         // ---- stop placement ----
 
@@ -104,6 +114,7 @@ namespace DemandBusLines
         private int _minStopsPerLine = 5;
         private int _maxStopsPerLine = 20;
         [SettingsUISection("Network"), SettingsUISlider(min = 3, max = 20, step = 1)]
+        [SettingsUIHidden]
         public int MinStopsPerLine
         {
             get => _minStopsPerLine;
@@ -115,6 +126,7 @@ namespace DemandBusLines
         }
 
         [SettingsUISection("Network"), SettingsUISlider(min = 6, max = 64, step = 1)]
+        [SettingsUIHidden]
         public int MaxStopsPerLine
         {
             get => _maxStopsPerLine;
@@ -129,24 +141,30 @@ namespace DemandBusLines
         public float BackboneFlowShare { get; set; } = 0.02f;
 
         [SettingsUISection("Network"), SettingsUISlider(min = 1, max = 64, step = 1)]
+        [SettingsUIHidden]
         public int MaxBackboneLines { get; set; } = 24;
 
         [SettingsUISection("Network")]
+        [SettingsUIHidden]
         public bool BuildFeederLines { get; set; } = true;
 
         [SettingsUISection("Network"), SettingsUISlider(min = 0, max = 64, step = 1)]
+        [SettingsUIHidden]
         public int MaxFeederLines { get; set; } = 24;
 
         [SettingsUISection("Network"), SettingsUISlider(min = 0, max = 24, step = 1)]
+        [SettingsUIHidden]
         public int MaxExpressLines { get; set; } = 4;
 
         [SettingsUISection("Network")]
         public bool ConnectTransitHubs { get; set; } = true;
 
         [SettingsUISection("Network"), SettingsUISlider(min = 1.1f, max = 4, step = 0.1f)]
+        [SettingsUIHidden]
         public float MaxDetourRatio { get; set; } = 1.7f;
 
         [SettingsUISection("Network"), SettingsUISlider(min = 0.1f, max = 1, step = 0.05f)]
+        [SettingsUIHidden]
         public float MaxRouteOverlap { get; set; } = 0.65f;
 
         [SettingsUIHidden]
@@ -169,6 +187,7 @@ namespace DemandBusLines
 
         // ---- closed-loop feedback ----
 
+        // Retained for older option files. Dispatch now uses the city or line mode.
         [SettingsUIHidden]
         public bool EnableFeedback { get; set; } = true;
 
@@ -200,7 +219,8 @@ namespace DemandBusLines
             ObservedLeisureWeight = 1f;
             ObservedHomeWeight = 1f;
             CoverageTarget = 50;
-            DirectOnly = false;
+            ShowTransferForecast = false;
+            UseRoadNames = true;
             TransferWalkBlocks = 1f;
             StopSpacingBlocks = 2f;
             SpacingSpread = 1.5f;

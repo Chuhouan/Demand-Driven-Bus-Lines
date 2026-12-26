@@ -1,8 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
-using Colossal.Entities;
-using Game.Common;
-using Game.Prefabs;
 using Unity.Collections;
 using Unity.Entities;
 
@@ -22,47 +18,40 @@ namespace DemandBusLines.Planning
             CleanupPreview = null;
         }
 
+        internal int CityBusLineCount()
+        {
+            int count = 0;
+            using var routes = _allTransportQuery.ToEntityArray(Allocator.Temp);
+            foreach (Entity route in routes)
+                if (IsServiceBus(route)) count++;
+            return count;
+        }
+
         private HashSet<Entity> ReadCleanupScope(string kind)
         {
             var targets = new HashSet<Entity>();
             if (kind == "lines")
             {
                 foreach (Entity route in _emitted)
-                    if (Live(route) && !IsProtectedRoute(route)) targets.Add(route);
+                    if (IsServiceBus(route) && !IsProtectedRoute(route)) targets.Add(route);
                 return targets;
             }
             bool stops = kind == "stops";
+            if (!stops && kind != "cityBus") return targets;
             var query = stops ? _roadsideStopQuery : _allTransportQuery;
             using var entities = query.ToEntityArray(Allocator.Temp);
             foreach (var entity in entities)
-                if (!stops || IsRoadsideStop(entity)) targets.Add(entity);
+                if (stops ? IsRoadsideStop(entity) : IsServiceBus(entity)) targets.Add(entity);
             return targets;
         }
 
         internal void ReviewCleanup(string kind)
         {
             CancelCleanup();
-            if (_needsReclaim || IsBusy || PendingSwap || (kind != "lines" && kind != "map" && kind != "stops")) return;
+            if (_needsReclaim || IsBusy || PendingSwap || (kind != "lines" && kind != "cityBus" && kind != "stops")) return;
             _cleanupScope = ReadCleanupScope(kind);
             _cleanupKind = kind;
-            int buses = 0, managed = 0;
-            var modes = new SortedDictionary<string,int>();
-            if (kind == "map")
-            {
-                foreach (Entity route in _cleanupScope)
-                {
-                    if (_servicePlans.ContainsKey(route)) managed++;
-                    if (EntityManager.TryGetComponent(route, out PrefabRef prefab) &&
-                        EntityManager.TryGetComponent(prefab.m_Prefab, out TransportLineData type))
-                    {
-                        if(type.m_TransportType == TransportType.Bus) buses++;
-                        string mode=type.m_TransportType.ToString();
-                        modes.TryGetValue(mode, out int n);
-                        modes[mode]=n+1;
-                    }
-                }
-            }
-            CleanupPreview = new { kind, token = ++_cleanupSequence, count = _cleanupScope.Count, buses, managed, modes };
+            CleanupPreview = new { kind, token = ++_cleanupSequence, count = _cleanupScope.Count };
         }
 
         // Never enumerate a larger target set on the next simulation tick. Use only
@@ -87,7 +76,7 @@ namespace DemandBusLines.Planning
             }
             else
             {
-                RequestClearLines(kind == "map");
+                RequestClearLines(kind == "cityBus");
                 _linesToRemove.AddRange(confirmed);
             }
         }

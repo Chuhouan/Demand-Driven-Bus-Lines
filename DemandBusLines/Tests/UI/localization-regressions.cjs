@@ -22,13 +22,22 @@ function fails(code, diagnostic) {
     assert.match(result.stderr, diagnostic);
 }
 try {
+    fails(source.replace("const copyFallback = {", 'const copyFallback = {\n    draftLabel: ["草稿","草稿","Draft"],'),
+        /draftLabel is a development draft/);
+    fails(change("manualLine", 4, () => "Управляет игpa"), /mixes Latin and Cyrillic/);
+    fails(change("retireLineName", 2, value=>value.replace(" This cannot be undone.", "")), /High-risk text changed/);
     fails(change("fleetCapCount", 3, value=>value.replace("{n}", "12")), /fleetCapCount:de-DE has inconsistent placeholders/);
     fails(change("opsOccupancy", 5, () => "평균 점령 {avg}% · 피크 {peak}%"), /opsOccupancy:ko-KR matches rejected term/);
     fails(change("discardPreview", 4, () => "Удалить проект"), /discardPreview:ru-RU matches rejected term/);
-    fails(change("clearMapLinesDescription", 2, value=>value.replace("protected lines", "eligible lines")), /High-risk text changed/);
+    fails(change("clearCityBusLinesDescription", 2, value=>value.replace(/\bprotected\b/, "unprotected")), /High-risk text changed/);
     fails(change("opsCost", 0, () => ""), /Missing text copy:opsCost:zh-HANS/);
     fails(source.replace("const statusCopy = {", 'const statusCopy = {\n    Bogus: ["a"],'), /Planner status catalog drift/);
     fails(source.replace(/^    opsPaused: .*$/m, line=>line+"\n"+line), /Duplicate copy: opsPaused/);
+    const semantic = require("../../Localization/Quality/semantic-regressions.json");
+    const { locales } = require("./localization-data.cjs").catalog();
+    for (const entry of semantic.cases.filter(item => item.group === "copy" || item.group === "statusCopy")) {
+        fails(change(entry.key, locales.indexOf(entry.locale), () => entry.previous), /Known semantic regression:/);
+    }
     console.log("PASS LQA negative controls reject missing text, duplicate and unknown keys, placeholder drift, mistranslations and unsigned risk changes");
 } finally {
     fs.rmSync(path.join(tmp, "DemandBusLines.mjs"), {force:true});

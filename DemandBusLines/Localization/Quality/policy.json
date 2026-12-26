@@ -40,19 +40,24 @@
     ],
     "de-DE": [
       "Beschäftigung\\s*\\d",
-      "Versendungsänderungen|Futtermittel pro|Deckungszuschläge|Erfrischen Sie den Bereich"
+      "Versendungsänderungen|Futtermittel pro|Deckungszuschläge|Erfrischen Sie den Bereich",
+      "Bewerben Sie bestehende Linien|Betreten Sie 0|Retry kaputte|Mai beeinflussen|Management paused"
     ],
     "ru-RU": [
-      "Удалить проект|цель флота|судебные процессы|Развивать$"
+      "Удалить проект|цель флота|судебные процессы|Развивать$",
+      "Прекратить восстановление|Прекратить изменения|Игры управляемые"
     ],
     "ko-KR": [
-      "직업\\s*\\d|평균 점령|이력서|뚱 베어|회사 소개|팟캐스트|중지가 제거"
+      "직업\\s*\\d|평균 점령|이력서|뚱 베어|회사 소개|팟캐스트|중지가 제거",
+      "계획은 홀에|게임에 손|자동차 수리|복구 중지"
     ],
     "ja-JP": [
-      "占有率|ゲームが止まるのを待|停止が削除|昭和27年|バスの避難所"
+      "占有率|ゲームが止まるのを待|停止が削除|昭和27年|バスの避難所",
+      "乗用車|フリーダイヤル|パユース|有効な読書|ゲームを手渡す|待ち合わせ"
     ],
     "pt-BR": [
-      "\\b(?:autocarros?|paragens?|julgamentos?|ecrãs?|planeamento|antiga chamada|frota naval)\\b"
+      "\\b(?:autocarros?|paragens?|julgamentos?|ecrãs?|planeamento|antiga chamada|frota naval)\\b",
+      "Libertem-se|Pare de se recuperar|cubos de trânsito|Entregue-se ao jogo"
     ]
   },
   "unexplainedLatin": {
@@ -76,7 +81,7 @@
     ]
   },
   "requiredRisk": [
-    "copy:clearMapLinesDescription",
+    "copy:clearCityBusLinesDescription",
     "copy:clearStopsDescription",
     "copy:swapHint",
     "copy:autoJudgeHelp",
@@ -84,6 +89,30 @@
     "copy:discardHint",
     "copy:pauseHelp",
     "copy:siteExplain",
-    "messages:Cleanup scope changed. Nothing removed. Review again."
+    "messages:Cleanup scope changed. Nothing removed. Review again.",
+    "copy:rebuildCity",
+    "copy:rebuildScope",
+    "copy:rebuildPolicy",
+    "copy:rebuildConfirm",
+    "copy:rebuildScopeChanged",
+    "copy:rebuildPassengerCheckFailed",
+    "copy:rebuildIncomplete",
+    "copy:rebuildStopped",
+    "copy:rebuildCounts",
+    "copy:rebuildCancelled",
+    "copy:rebuildUnconfirmedStops",
+    "copy:rebuildAlreadyAbsent",
+    "copy:swapKeepBroken",
+    "copy:swapKeepRouting",
+    "copy:shortTrialBaseline",
+    "copy:autoJudgeTitle",
+    "copy:retireLineName",
+    "copy:alternativeLineName",
+    "copy:opsPartial",
+    "copy:autoExpandTitle",
+    "copy:gapRecommendations",
+    "copy:transfer",
+    "copy:liveShareFormula",
+    "copy:liveTravelPartial"
   ]
 }

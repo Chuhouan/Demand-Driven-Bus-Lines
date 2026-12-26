@@ -31,7 +31,7 @@ namespace DemandBusLines.Planning
 
         [Preserve] public void Serialize<T>(T writer) where T : IWriter
         {
-            writer.Write(6);
+            writer.Write(7);
             var active = new HashSet<Entity>();
             if (_needsReclaim)
             {
@@ -52,7 +52,7 @@ namespace DemandBusLines.Planning
             {
                 writer.Write(route);
                 writer.Write(PlanFor(route, EntityManager.GetComponentData<Game.Routes.Route>(route).m_OptionMask)
-                    & ServiceProfile.ProfileMask);
+                    & ServiceProfile.StoredMask);
             }
             var pending = new HashSet<Entity>(_savedDrafts);
             foreach (var draft in _pendingRoutes) pending.Add(draft.Key);
@@ -109,12 +109,12 @@ namespace DemandBusLines.Planning
             ResetOwnership();
             ResetSwap();
             reader.Read(out int version);
-            if (version < 1 || version > 6) return;
+            if (version < 1 || version > 7) return;
             reader.Read(out int count);
             for (int i = 0; i < count; i++)
             {
                 reader.Read(out Entity route); reader.Read(out uint profile);
-                if (route != Entity.Null) _servicePlans[route] = profile & ServiceProfile.ProfileMask;
+                if (route != Entity.Null) _servicePlans[route] = profile & ServiceProfile.StoredMask;
             }
             reader.Read(out int pending);
             for (int i = 0; i < pending; i++)
@@ -179,7 +179,7 @@ namespace DemandBusLines.Planning
             }
             LoadSwap(reader);
             if (version>=4) LoadEvolution(reader);
-            if (version>=5) _ops.Load(reader, version >= 6);
+            if (version>=5) _ops.Load(reader, version >= 6, version >= 7);
         }
     }
 }

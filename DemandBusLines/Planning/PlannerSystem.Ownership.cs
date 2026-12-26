@@ -196,7 +196,7 @@ namespace DemandBusLines.Planning
                     case "locked" when value == 0 || value == 1:
                         control.Locked = value == 1;
                         return true;
-                    case "fleetMode" when value >= -1 && value <= AdaptiveFleet && !_pausedByPlayer && !IsProtectedRoute(route):
+                    case "fleetMode" when value >= -1 && value <= AdaptiveFleet && !_swapNew.Contains(route) && !IsProtectedRoute(route):
                         control.FleetMode = value;
                         return true;
                     case "acceptEdits" when value == 1:
@@ -224,6 +224,7 @@ namespace DemandBusLines.Planning
             {
                 Entity route = _emitted[i];
                 if (!_handoffs.Contains(route)) continue;
+                if (IsCapacityHeld(route)) SetCapacityHold(route,false);
                 if (EntityManager.TryGetComponent(route, out Route native) && !EntityManager.HasComponent<Deleted>(route) &&
                     (native.m_OptionMask & LineWriter.OwnedMarker) != 0)
                 {
@@ -239,9 +240,9 @@ namespace DemandBusLines.Planning
             RestoreActiveFleetTarget();
         }
 
-        internal int FleetModeFor(Entity route, bool manualPolicy)
+        internal int FleetModeFor(Entity route, bool manualPolicy, bool? protectedRoute = null)
         {
-            if (_pausedByPlayer || manualPolicy || IsProtectedRoute(route)) return ManualFleet;
+            if (_pausedByPlayer || manualPolicy || (protectedRoute ?? IsProtectedRoute(route))) return ManualFleet;
             int mode = _controls[route].FleetMode;
             return mode < 0 ? _cityFleetMode : mode;
         }

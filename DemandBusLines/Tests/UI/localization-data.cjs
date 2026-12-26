@@ -28,7 +28,7 @@ function catalog(directory = path.join(root, "UI")) {
     const bundle = fs.readFileSync(path.join(directory, "DemandBusLines.mjs"), "utf8");
     const rows = [];
     const ui = {};
-    for (const group of ["copy", "statusCopy"]) {
+    for (const group of ["copy", "statusCopy", "copyFallback"]) {
         const literal = bundle.match(new RegExp("^const " + group + " = (\\{\\r?\\n[\\s\\S]*?^\\});", "m"));
         assert.ok(literal, "Missing " + group);
         const codes = [...literal[1].matchAll(/^\s{4}(\w+):/gm)];
@@ -42,8 +42,10 @@ function catalog(directory = path.join(root, "UI")) {
         }
     }
 
+    for (const key of Object.keys(ui.copyFallback)) assert.ok(!Object.hasOwn(ui.copy,key), "Fallback duplicates translated copy: "+key);
+
     for (const hit of bundle.matchAll(/\btext\(["'](\w+)["']\)/g)) {
-        assert.ok(Object.hasOwn(ui.copy, hit[1]), "UI refers to an unknown key: " + hit[1]);
+        assert.ok(Object.hasOwn(ui.copy, hit[1]) || Object.hasOwn(ui.copyFallback, hit[1]), "UI refers to an unknown key: " + hit[1]);
     }
 
     const enumFile = "Planning/PlannerSystem.cs";

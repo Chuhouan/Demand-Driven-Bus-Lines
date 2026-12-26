@@ -323,7 +323,20 @@ FleetBudget.Assign(sharing,23,1);
 Check(sharing.Sum(x=>x.Target)==23 && sharing[0].Target>sharing[1].Target && sharing[1].Target>=3 &&
     sharing[2].Target==7 && sharing.Sum(x=>x.Desired)>23,"fleet reserves fixed service, prioritizes crowded routes, preserves minimums and reports shortfall");
 FleetBudget.Assign(sharing,1,1);
-Check(sharing[0].Target==3&&sharing[1].Target==3&&sharing[2].Target==7,"scarcity never zeroes out lines");
+Check(sharing[0].Target==0&&sharing[1].Target==0&&sharing[2].Target==7,"fixed commitments survive; automatic lines wait");
+foreach(bool coordinated in new[]{false,true}){
+    var city=Enumerable.Range(0,47).Select(i=>new FleetBudget.Request{
+        Baseline=i<31?4:3,Ceiling=6,Floor=3,Adjustable=true,Coordinated=coordinated}).ToArray();
+    foreach(int slots in new[]{0,1,25,46,47,48,150,172,300,0,25,172}){
+        FleetBudget.Assign(city,slots,1);
+        Check(city.Sum(r=>r.Desired)==172 && city.Sum(r=>r.Target)==Math.Min(172,slots) &&
+            city.Count(r=>r.Target>0)==Math.Min(47,slots) && city.All(r=>r.Target>=0&&r.Target<=r.Desired),
+            $"47 routes, {slots} slots, sharing={coordinated}, holds and restoration");
+    }
+    city[46].Actual=1;city[46].Used=18;
+    FleetBudget.Assign(city,1,1);
+    Check(city[46].Target==1,"keep a bus carrying passengers before an empty line");
+}
 var underused=new[]{Adaptive(0,10)};underused[0].Trim=true;
 FleetBudget.Assign(underused,100,1);
 Check(underused[0].Target==9,"low but nonzero occupancy trims gradually");
@@ -336,7 +349,7 @@ FleetBudget.Assign(customized,100,0);
 Check(customized[1].Target>customized[0].Target,"line settings override the city occupancy goal");
 var peak = Adaptive(20, 874);
 peak.Actual=39; peak.Seats=39*60; peak.Waiting=910; peak.Baseline=14;
-peak.QueueChecks=3; peak.BusiestVehicleLoad=1;
+peak.QueueChecks=3;
 peak.Ceiling=FleetBudget.Maximum(578,0,12000);
 var capCheck = new[]{peak};
 FleetBudget.Assign(capCheck,128,1);
@@ -363,6 +376,9 @@ Check(FleetBudget.Maximum(3,20,12000)==3,"native limit still applies");
 peak.Ceiling=FleetBudget.Maximum(578,32,12000);
 capCheck[0]=peak;
 FleetBudget.Assign(capCheck,128,1);
+Check(capCheck[0].Target==23,"one crowded bus does not imply a packed line");
+capCheck[0].Used=1600;
+FleetBudget.Assign(capCheck,128,1);
 Check(capCheck[0].Target==32,"player cap applies even below the baseline or demand");
 var incident = Adaptive(20, 315);
 incident.Baseline=24;incident.Ceiling=100;incident.Waiting=759;incident.Actual=10;incident.Seats=600;
@@ -373,11 +389,45 @@ incident.Actual=24;incident.Seats=1440;incident.Used=900;incident.QueueChecks=3;
 oneStation[0]=incident;
 FleetBudget.Assign(oneStation,275,1);
 Check(oneStation[0].Target==27,"arrived and crowded fleet receives a small additional batch");
-var periodsSource=Enumerable.Repeat(2L,32*7+3).ToArray();
-Check(DemandBusLines.Evaluation.BoardingPeriods.Sum(periodsSource,7,3).SequenceEqual(new[]{448L}) &&
-    DemandBusLines.Evaluation.BoardingPeriods.Sum(periodsSource,1,2).SequenceEqual(new[]{64L,64L}) &&
-    DemandBusLines.Evaluation.BoardingPeriods.Sum(periodsSource,30,12).Length==0,
-    "boarding periods sum completed non-overlapping native samples");
+var periodsSource=new long[]{90,1,2,3,4,5,6,7,8};
+Check(DemandBusLines.Evaluation.BoardingPeriods.Sum(periodsSource,4,3).SequenceEqual(new[]{10L,26L}) &&
+    DemandBusLines.Evaluation.BoardingPeriods.Sum(periodsSource,8,2).SequenceEqual(new[]{36L}) &&
+    DemandBusLines.Evaluation.BoardingPeriods.Sum(periodsSource,1,2).SequenceEqual(new[]{7L,8L}),
+    "only complete 45 minute, 3 hour and 6 hour intervals");
+{
+    int last=0,older=0,proven=0,previous=16;
+    int Tick(int actual,int aboard,int cap=0,int supply=150,bool adjacent=true)
+    {
+        var r = new FleetBudget.Request{Baseline=16, Previous=previous, Actual=actual, Seats=actual*80,
+            Used=aboard, Adjustable=true, Floor=1, Waiting=2000, QueueChecks=6, Pressure=20,
+            HasYesterday=true, YesterdayPassengers=8000,
+            Ceiling=FleetBudget.AdaptiveLimit(6000,cap,12000,aboard,actual*80,actual,1,previous,adjacent,
+                ref last,ref older,ref proven)};
+        var batch=new[]{r};
+        FleetBudget.Assign(batch,supply,1);
+        return previous=batch[0].Target;
+    }
+    for(int t=0;t<100;t++) if(Tick(16,80)!=16)throw new Exception("queue drove growth");
+    Check(Tick(16,1280)==16&&Tick(16,1280)==16&&Tick(16,1280,adjacent:false)==16&&
+        Tick(16,1280)==16&&Tick(16,1280)==18,"three adjacent samples needed");
+    for(int t=0;t<60;t++)Tick(previous,Math.Min(4160,previous*80));
+    Check(previous==80,"12 km route: 4160 aboard supports 80 buses at 65% target");
+    Check(Tick(80,0)==72,"surplus tapers");
+    for(int t=0;t<50;t++)Tick(previous,0);
+    Check(previous==16,"returns to launch budget when demand drops");
+    Check(Tick(80,4160)==16&&Tick(80,4160)==16&&Tick(80,4160,24)==24&&Tick(80,4160,0,13)==13,
+        "respect manual limits and depot capacity");
+    var line9=new[]{new FleetBudget.Request{Baseline=5,Ceiling=32,Previous=32,Actual=32,Used=259,
+        Seats=2656,Waiting=233,QueueChecks=8,Adjustable=true,Pressure=18,HasYesterday=true,YesterdayPassengers=8000}};
+    FleetBudget.Assign(line9,400,1);
+    Check(line9[0].Target==29,"route 9 underuse reduces target to 29");
+    for(int t=0;t<40;t++){
+        line9[0].Actual=line9[0].Previous=line9[0].Target;
+        line9[0].Seats=line9[0].Actual*83;
+        FleetBudget.Assign(line9,400,1);
+    }
+    Check(line9[0].Target==6,"route 9 at steady 259 passengers settles at 6 buses");
+}
 var afterDark=Adaptive(0, 0, 8);
 afterDark.HasYesterday=true; afterDark.YesterdayPassengers=0;
 var daytime=Adaptive(0, 0);

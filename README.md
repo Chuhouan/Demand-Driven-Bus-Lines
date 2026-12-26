@@ -19,9 +19,9 @@ The [Windows 0.11.28 build](DemandBusLines-0.11.28-windows.zip) is retained for 
 
 ### Source code and development
 
-The original **0.11.0 source snapshot** is in [DemandBusLines/](DemandBusLines/), including C# planning, demand, network, evaluation and writing systems, UI, localization, test suites and release tooling. Version 0.11.28 is a separately distributed later build; its exact corresponding source has not yet been uploaded.
+The [source tree](DemandBusLines/) contains internal build **0.11.28**, released as **0.11.0** on Paradox Mods (171883, revision 5). It includes the C# systems, UI, localization, tests and packaging tools.
 
-See [development instructions](DEVELOPMENT.md), [archived 0.11.0 test report](DemandBusLines/0.11.0-TEST.md), and [license scope](NOTICE.md).
+See [development instructions](DEVELOPMENT.md), [earlier 0.11.0 test report](DemandBusLines/0.11.0-TEST.md), and [license scope](NOTICE.md).
 
 Network rebuilding can replace existing bus routes, including manually created routes. Review the confirmation prompt and back up your city before rebuilding. Estimated demand coverage is not actual ridership.
 
@@ -33,8 +33,8 @@ The original software source is licensed under [MIT](LICENSE). AI assistance was
 
 - [Paradox Mods 订阅](https://mods.paradoxplaza.com/mods/171883/Windows)
 - [0.11.28 Windows 运行包](DemandBusLines-0.11.28-windows.zip)
-- [0.11.0 源码](DemandBusLines/)
+- [0.11.28 源码（对应正式版 0.11.0）](DemandBusLines/)
 - [开发与构建说明](DEVELOPMENT.md)
 - [MIT 许可证及适用范围](NOTICE.md)
 
-源码快照的内部版本为 0.11.0；0.11.28 是后续运行包，暂未上传其精确对应的最新源码。0.11.28 已通过离线检查，但未验证游戏内兼容性。全市重建前请备份存档。
+本仓库源码和 Windows 运行包的内部版本为 0.11.28，对应 Paradox Mods 上的 0.11.0 正式版（模组 171883，第 5 次发布）。0.11.28 已通过离线检查，但未验证游戏内兼容性。全市重建前请备份存档。

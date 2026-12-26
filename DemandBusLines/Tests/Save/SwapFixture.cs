@@ -55,9 +55,17 @@ namespace DemandBusLines.Planning
         private FakeWriter _writer => new(EntityManager);
         private bool _applyPreview => false;
         private PlannerStatus Status { get; set; }
+        private string _swapNotice;
+        private Entity _failedRoute, _routingRoute;
         private void Notify(string zh, string en, params object[] values) {}
+        private void NotifyAction(string key) => _swapNotice = key;
         private void ResetPreview() {}
-        private int Fault(Entity route, out int leg, out bool routing) { leg = 0; routing = false; return 0; }
+        private int Fault(Entity route, out int leg, out bool routing)
+        {
+            leg = 0;
+            routing = route == _routingRoute;
+            return route == _failedRoute ? 1 : 0;
+        }
 
         private static void CheckStopRecovery(uint profile)
         {
@@ -153,6 +161,51 @@ namespace DemandBusLines.Planning
                     RouteUtils.CheckOption(restored.EntityManager.GetComponentData<Route>(retained), RouteOption.Inactive))
                     throw new Exception("replacement outcome or restored service incorrect");
             }
+            foreach (string fault in new[] { "broken", "routing", "inactive", "deleted", "missing" })
+            {
+                var city = new PlannerSystem();
+                var old = new Entity(1);
+                var first = new Entity(5);
+                var second = new Entity(6);
+                city.EntityManager.Points.Add(new(new(10)));
+                city.EntityManager.Points.Add(new(new(20)));
+                city._emitted.Add(old);
+                city._servicePlans[old] = city._servicePlans[first] = city._servicePlans[second] = profile;
+                city.TrackGeneratedRoute(old);
+                city.InstallBatch(city._emitted.ToArray(), new() { first, second }, true, new());
+                city._trialKind = EvolutionRules.Split;
+                city._trialOldCount = 1;
+                city._trialNewCount = 2;
+                city.RequestSwapDecision(true);
+                if (city._resolveSwap != true) throw new Exception("Could not queue a healthy keep action.");
+                switch (fault)
+                {
+                    case "broken": city._failedRoute = second; break;
+                    case "routing": city._routingRoute = second; break;
+                    case "inactive": city.EntityManager.SetComponentData(second, new(InactiveBit)); break;
+                    case "deleted": city.EntityManager.AddComponent<Deleted>(second); break;
+                    case "missing": city._swapNew.Remove(second); break;
+                }
+                int revision = city.SwapRevision;
+                city.ResolveSwap(true);
+                string expected = fault == "routing" ? "swapKeepRouting" : "swapKeepBroken";
+                if (!city.PendingSwap || !city.Live(old) || !city.IsSwapBackup(old) ||
+                    city.SwapRevision != revision || city._resolveSwap.HasValue || city._swapNotice != expected)
+                    throw new Exception("Unsafe retention after " + fault);
+                if (fault == "routing")
+                {
+                    city._routingRoute = Entity.Null;
+                    city.ResolveSwap(true);
+                    if (city.PendingSwap || city.Live(old)) throw new Exception("Recovered replacement could not be kept.");
+                }
+                else
+                {
+                    city.ResolveSwap(false);
+                    if (city.PendingSwap || !city.Live(old) || !city._emitted.Contains(old))
+                        throw new Exception("Previous service could not be restored after " + fault);
+                }
+            }
+            Console.WriteLine("PASS keep rechecks faults, routing, inactive and missing replacement lines before retirement");
             Console.WriteLine("PASS pending replacement save/load, protected line, keep/undo and orphan stop tracking");
         }
     }

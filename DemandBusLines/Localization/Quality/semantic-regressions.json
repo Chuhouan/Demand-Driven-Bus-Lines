@@ -1,0 +1,166 @@
+{
+  "version": "0.11.28",
+  "note": "Known bad texts and independently reviewed replacements. Exact checks protect these cases against regression and do not certify other translations.",
+  "cases": [
+    {
+      "group": "copy",
+      "key": "opsOff",
+      "locale": "ru-RU",
+      "previous": "инвалид",
+      "expected": "Отключить",
+      "reason": "错译为残疾人，实际为关闭开关。"
+    },
+    {
+      "group": "copy",
+      "key": "opsOff",
+      "locale": "ko-KR",
+      "previous": "사용 방법",
+      "expected": "끄기",
+      "reason": "关闭错译为使用方法"
+    },
+    {
+      "group": "copy",
+      "key": "reviewNow",
+      "locale": "ko-KR",
+      "previous": "지금 투표",
+      "expected": "즉시 평가",
+      "reason": "评估错译为投票"
+    },
+    {
+      "group": "copy",
+      "key": "buildStopReason",
+      "locale": "ja-JP",
+      "previous": "旧電話{at}から約{evidence}mの1つのバス停を造ります。",
+      "expected": "元の路線の{at}番目のバス停から約{evidence} m離れた位置にバス停を1か所新設します。",
+      "reason": "former callを古い電話と誤訳"
+    },
+    {
+      "group": "copy",
+      "key": "buildStopReason",
+      "locale": "de-DE",
+      "previous": "Bauen Sie eine Bushaltestelle ca. {evidence} m vom ehemaligen Anruf {at}.",
+      "expected": "Eine Bushaltestelle etwa {evidence} m vom ursprünglichen Halt {at} entfernt bauen.",
+      "reason": "call误译Anruf。"
+    },
+    {
+      "group": "copy",
+      "key": "opsSaveReview",
+      "locale": "pt-BR",
+      "previous": "Economize critérios.",
+      "expected": "Salvar critérios",
+      "reason": "Salvar foi traduzido como economizar."
+    },
+    {
+      "group": "copy",
+      "key": "opFuture",
+      "locale": "pt-BR",
+      "previous": "Nova linha de tarifa salva.",
+      "expected": "Tarifa das novas linhas salva.",
+      "reason": "A tarifa foi salva, não uma nova linha de tarifa."
+    },
+    {
+      "group": "copy",
+      "key": "whileRunning",
+      "locale": "ja-JP",
+      "previous": "舗装は調整、修理および計画を止めます。バスはサービスにとどまります。",
+      "expected": "自動化を一時停止すると配車の調整、修復、計画を停止します。既存のバスは引き続き運行します。",
+      "reason": "pausingを舗装と誤訳、運行継続の意味が不明"
+    },
+    {
+      "group": "copy",
+      "key": "selectNone",
+      "locale": "ru-RU",
+      "previous": "Чисто.",
+      "expected": "Снять все отметки",
+      "reason": "清空选择被错译为干净。"
+    },
+    {
+      "group": "copy",
+      "key": "selectEvery",
+      "locale": "ko-KR",
+      "previous": "모두 보기",
+      "expected": "모두 선택",
+      "reason": "全选错译为查看所有"
+    },
+    {
+      "group": "copy",
+      "key": "replaceOld",
+      "locale": "en-US",
+      "previous": "Replace",
+      "expected": "Replace managed lines",
+      "reason": "替换范围是模组管理线路，不能省略导致误认为替换全城。"
+    },
+    {
+      "group": "copy",
+      "key": "opsOverride",
+      "locale": "zh-HANT",
+      "previous": "涵蓋單獨定價",
+      "expected": "覆寫個別票價",
+      "reason": "原“涵蓋”不是覆盖既有个别票价的明确操作。"
+    },
+    {
+      "group": "copy",
+      "key": "rebuildPolicy",
+      "locale": "zh-HANS",
+      "previous": "包含手建公交线路。公交总站、车场、其他交通方式和共用设施保留。",
+      "expected": "全市重建也会删除手建和受保护的公交线路。公交总站、车场、其他交通方式和共用设施保留。",
+      "reason": "CityRebuild.ReadCleanupScope(\"cityBus\") 收录所有既有公交线路并且 FinishCityRebuild 直接 Retire 已确认线路，不检查保护；全市重建的删除后果须明确。"
+    },
+    {
+      "group": "copy",
+      "key": "rebuildPolicy",
+      "locale": "zh-HANT",
+      "previous": "包括手動建立的公車路線。公車總站、車庫、其他運輸系統和共用設施都會保留。",
+      "expected": "全市重建也會刪除手動建立和受保護的公車路線。公車總站、車庫、其他運輸系統和共用設施都會保留。",
+      "reason": "CityRebuild.ReadCleanupScope(\"cityBus\") 收录所有既有公交线路并且 FinishCityRebuild 直接 Retire 已确认线路，不检查保护；全市重建的删除后果须明确。"
+    },
+    {
+      "group": "copy",
+      "key": "rebuildPolicy",
+      "locale": "en-US",
+      "previous": "Manually created bus routes are included. Terminals, depots, other transport modes and shared facilities are kept.",
+      "expected": "Citywide rebuilding will also delete manually created and protected bus routes. Terminals, depots, other transport modes and shared facilities are kept.",
+      "reason": "CityRebuild.ReadCleanupScope(\"cityBus\") 收录所有既有公交线路并且 FinishCityRebuild 直接 Retire 已确认线路，不检查保护；全市重建的删除后果须明确。"
+    },
+    {
+      "group": "copy",
+      "key": "rebuildPolicy",
+      "locale": "de-DE",
+      "previous": "Auch manuell erstellte Buslinien werden ersetzt. Busbahnhöfe, Depots, andere Verkehrsmittel und gemeinsam genutzte Anlagen bleiben erhalten.",
+      "expected": "Bei der stadtweiten Ersetzung werden auch manuell erstellte und geschützte Buslinien gelöscht. Busbahnhöfe, Depots, andere Verkehrsmittel und gemeinsam genutzte Anlagen bleiben erhalten.",
+      "reason": "全市重建会删除玩家手建及受保护公交线路；与普通替换不同，明确破坏性作用范围。"
+    },
+    {
+      "group": "copy",
+      "key": "rebuildPolicy",
+      "locale": "ru-RU",
+      "previous": "Замена затронет и автобусные линии, созданные вручную. Автовокзалы, автобусные парки, другие виды транспорта и общие объекты сохранятся.",
+      "expected": "При замене будут удалены в том числе автобусные линии, созданные вручную, и защищённые автобусные линии. Автовокзалы, автобусные парки, другие виды транспорта и общие объекты сохранятся.",
+      "reason": "全市重建包括永久删除自建及受保护公交线路；ReadCleanupScope(cityBus) 与 CityRebuildScope。"
+    },
+    {
+      "group": "copy",
+      "key": "rebuildPolicy",
+      "locale": "ko-KR",
+      "previous": "직접 만든 버스 노선도 교체됩니다. 버스 터미널, 차고지, 다른 교통수단과 공용 시설은 유지됩니다.",
+      "expected": "플레이어가 직접 만든 버스 노선과 보호된 버스 노선도 교체 시 삭제됩니다. 버스 터미널, 차고지, 다른 교통수단과 공용 시설은 유지됩니다.",
+      "reason": "全市重建按 cityBus scope 清理原线，受保护公交线也会被最终删除，不能遗漏。"
+    },
+    {
+      "group": "copy",
+      "key": "rebuildPolicy",
+      "locale": "ja-JP",
+      "previous": "手動で作成したバス路線も対象です。バスターミナル、車庫、他の交通機関、共用施設は残ります。",
+      "expected": "手動で作成したバス路線と保護中のバス路線も削除・置き換えの対象です。バスターミナル、車庫、他の交通機関、共用施設は残ります。",
+      "reason": "全市重建包含受保护线路，ReadCleanupScope(cityBus) 不排除保护；与普通替换不同。"
+    },
+    {
+      "group": "copy",
+      "key": "rebuildPolicy",
+      "locale": "pt-BR",
+      "previous": "Inclui as linhas de ônibus criadas manualmente. Terminais, garagens, outros meios de transporte e instalações compartilhadas serão mantidos.",
+      "expected": "A substituição inclui também a remoção das linhas de ônibus criadas manualmente e das linhas protegidas. Terminais, garagens, outros meios de transporte e instalações compartilhadas serão mantidos.",
+      "reason": "ReadCleanupScope(\"cityBus\") inclui linhas protegidas no escopo de remoção, distinto da substituição normal."
+    }
+  ]
+}

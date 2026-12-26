@@ -14,6 +14,7 @@ namespace DemandBusLines.UI
         private ValueBinding<string> _passengerSeries;
         private uint? _lastPassengerSample;
         private int _lastPassengerCount;
+        private EntityQuery _reportClock;
 
         private void UpdatePassengerSeries()
         {
@@ -24,17 +25,34 @@ namespace DemandBusLines.UI
 
             var residents = ReadBoardings(stats, PassengerType.Citizen);
             var tourists = ReadBoardings(stats, PassengerType.Tourist);
-            int count = Math.Min(Math.Max(residents.Length, tourists.Length) - 1, 12 * 30 * 32);
+            int count = Math.Min(Math.Max(residents.Length, tourists.Length) - 1, 32 * 8);
             if (count <= 0) return;
+            // Last slot is open. End-align the two buffers since the first
+            // tourist and first resident may have boarded at different times.
+            int length = Math.Max(residents.Length,tourists.Length)-1;
             var closed = new long[count];
-            AddCompletedSamples(residents, closed);
-            AddCompletedSamples(tourists, closed);
+            var visitors = new long[count];
+            long peak=0;
+            int recordIndex=0;
+            for(int i=0;i<length;i++)
+            {
+                int offset=length-i;
+                long guests=At(tourists,offset);
+                long value=guests+At(residents,offset);
+                if(value>peak){peak=value;recordIndex=i;}
+                if(offset>count)continue;
+                closed[count-offset]=value;
+                visitors[count-offset]=guests;
+            }
             _passengerSeries.Update(JsonConvert.SerializeObject(new
             {
-                samples = count,
-                daily = BoardingPeriods.Sum(closed, 1, 28),
-                weekly = BoardingPeriods.Sum(closed, 7, 12),
-                monthly = BoardingPeriods.Sum(closed, 30, 12)
+                peak, peakAgo=length-1-recordIndex,
+                clock=ReportClock(sample),
+                native = BoardingPeriods.Sum(closed, 1, 32),
+                three = BoardingPeriods.Sum(closed, 4, 32),
+                six = BoardingPeriods.Sum(closed, 8, 32),
+                visitors = new { native = BoardingPeriods.Sum(visitors,1,32) },
+                lastDay = length>=32 ? BoardingPeriods.Sum(closed,32,2) : Array.Empty<long>()
             }));
             _lastPassengerSample = sample;
             _lastPassengerCount = stats.sampleCount;
@@ -51,11 +69,23 @@ namespace DemandBusLines.UI
             return stats.GetStatisticArray(StatisticType.PassengerCountBus, (int)group);
         }
 
-        private static void AddCompletedSamples(NativeArray<CityStatistic> source, long[] totals)
+        private static long At(NativeArray<CityStatistic> values,int offset)
         {
-            int count = Math.Min(source.Length - 1, totals.Length);
-            for (int i = 1; i <= count; i++)
-                totals[totals.Length - i] += (long)Math.Round(Math.Max(0d, source[source.Length - 1 - i].m_Value));
+            int index=values.Length-1-offset;
+            return index<0 ? 0 : (long)Math.Round(Math.Max(0d,values[index].m_Value));
+        }
+
+        // Same time origin as the native statistics panel. Label each
+        // completed bucket by the start of the following one, not "now".
+        private object ReportClock(uint frame)
+        {
+            var time=World.GetExistingSystemManaged<TimeSystem>();
+            if(time==null||time.daysPerYear<=0||_reportClock.IsEmptyIgnoreFilter)return null;
+            var data=Game.Common.TimeData.GetSingleton(_reportClock);
+            int days=time.daysPerYear;
+            long end=Math.Max(0,unchecked((int)(frame-data.m_FirstFrame)))+(long)UnityEngine.Mathf.RoundToInt(data.TimeOffset*262144f)
+                + UnityEngine.Mathf.RoundToInt(data.GetDateOffset(days)*262144f*days);
+            return new {end,days,year=data.m_StartingYear};
         }
     }
 }

@@ -78,7 +78,7 @@ namespace DemandBusLines.Localization
             Option(setting, zh, en, nameof(PlannerOptions.ObservedShare),
                 "实测需求比重（%）", "Observed demand share (%)",
                 "调高就更看重游戏里已采到的出行，调低就更依赖住家、工作地和学校的估算。刚读档时，样本少，通勤估算会补位。",
-                "Higher values prioritize sampled trips. Lower values rely more on estimated commutes. Estimates fill gaps when a save has just loaded.");
+                "Higher values prioritize sampled trips. Lower values rely more on estimates from homes, workplaces and schools. Estimates fill gaps when a save has just loaded.");
             Option(setting, zh, en, nameof(PlannerOptions.ObservedWorkWeight),
                 "实测上班出行权重", "Observed work trip weight", "1 为原权重，0 从规划中排除这类实测出行。",
                 "1 preserves the original weight. 0 excludes this observed trip purpose from planning.");
@@ -96,12 +96,12 @@ namespace DemandBusLines.Localization
                 "Raise to prioritize sampled trips home. 0 excludes them from planning.");
             Option(setting, zh, en, nameof(PlannerOptions.CoverageTarget),
                 "自动模式覆盖目标（%）", "Automatic coverage target (%)",
-                "只约束自动模式。设 50%，就要求每 100 趟采集到的出行里至少 50 趟有公交可搭，综合需求和主要片区也要达标。填 0 取消百分比门槛，行车审核照常。",
-                "Automatic mode only. A 50% target requires serving 50 of every 100 recorded trips, and meeting the target for weighted demand and major road areas. Zero removes the percentage threshold but keeps native route verification.");
-            Option(setting, zh, en, nameof(PlannerOptions.DirectOnly),
-                "只计算直达出行", "Count only direct journeys",
-                "开启后，选线和覆盖统计只计一车直达。关闭后也计一次公交换乘。",
-                "When enabled, route selection and coverage count only direct trips. Otherwise one bus transfer is allowed.");
+                "只约束自动模式。设 50%，就要求每 100 趟采集到的出行里至少 50 趟可乘公交直达，综合需求和主要片区也要达标。填 0 取消百分比门槛，行车审核照常。",
+                "Automatic mode only. A 50% target requires direct service for 50 of every 100 recorded trips, and meeting the target for weighted demand and major road areas. Zero removes the percentage threshold but keeps native route verification.");
+            Option(setting, zh, en, nameof(PlannerOptions.ShowTransferForecast),
+                "显示转乘预测", "Show transfer forecast",
+                "仅在预览中估算一次转乘可达的出行。选线、覆盖率、初始配车和自动增建仍只计算直达。",
+                "Estimate trips reachable with one transfer in the preview. Route selection, coverage, initial fleets and automatic additions use direct trips only.");
             Option(setting, zh, en, nameof(PlannerOptions.TransferWalkMeters),
                 "换乘步行上限（米）", "Transfer walking limit (m)",
                 "沿可步行路网计算，同时受到站步行上限限制。0 为按本城路网自动估算。",
@@ -144,8 +144,8 @@ namespace DemandBusLines.Localization
 
             Option(setting, zh, en, nameof(PlannerOptions.BuildFeederLines),
                 "生成支线", "Build feeder lines",
-                "把干线覆盖不到的社区收集起来，接到最近的干线站点。",
-                "Collect neighbourhoods the backbone misses and bring them to a trunk stop.");
+                "将干线覆盖不到的社区连接到最近的干线站点。",
+                "Connect neighbourhoods not covered by the trunk network to the nearest trunk stop.");
 
             Option(setting, zh, en, nameof(PlannerOptions.MaxFeederLines),
                 "每批支线数", "Feeders per batch",
@@ -178,11 +178,6 @@ namespace DemandBusLines.Localization
                 "票价", "Ticket price",
                 "生成线路的默认票价。",
                 "Default ticket price on generated lines.");
-
-            Option(setting, zh, en, nameof(PlannerOptions.EnableFeedback),
-                "按实际客流调整发车", "Adjust service from ridership",
-                "按当前排队人数和等候时长，在可用运力内为拥挤线路调整配车。",
-                "Use current queues and waiting times to assign available buses to busy lines.");
 
             Option(setting, zh, en, nameof(PlannerOptions.TargetWaitFactor),
                 "目标候车比例", "Target wait factor",

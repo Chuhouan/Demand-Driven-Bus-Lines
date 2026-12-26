@@ -90,7 +90,7 @@ namespace DemandBusLines.Planning
         // stop-order diagram, not an invented drive path over roads or waterways.
         private object[] ExistingRoutesForMap()
         {
-            if (_baseline == null) return System.Array.Empty<object>();
+            if (_cityRebuildPreview || _baseline == null) return System.Array.Empty<object>();
             var routes = new List<object>(_baseline.Routes.Count);
             foreach (var route in _baseline.Routes)
             {
@@ -132,11 +132,11 @@ namespace DemandBusLines.Planning
                 if (drafts.Contains(entity) || !EntityManager.HasComponent<TransportLine>(entity) ||
                     !EntityManager.TryGetComponent(entity, out PrefabRef prefab) ||
                     !EntityManager.TryGetComponent(prefab.m_Prefab, out TransportLineData data) ||
-                    data.m_TransportType != TransportType.Bus) continue;
+                    data.m_TransportType != TransportType.Bus || data.m_CargoTransport) continue;
                 var route = EntityManager.GetComponentData<Route>(entity);
                 var snapshot = new BusSnapshot
                 {
-                    Removable = generated.Contains(entity) && !IsProtectedRoute(entity),
+                    Removable = _cityRebuildPreview || (generated.Contains(entity) && !IsProtectedRoute(entity)),
                     Active = (route.m_Flags & RouteFlags.Complete) != 0 &&
                              !RouteUtils.CheckOption(route, RouteOption.Inactive),
                     Day = RouteUtils.CheckOption(route, RouteOption.Day),

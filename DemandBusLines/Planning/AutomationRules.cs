@@ -4,6 +4,8 @@ namespace DemandBusLines.Planning
     // or a second scan of the same journey as new evidence for an expansion.
     internal static class AutomationRules
     {
+        internal const int RecommendationLimit = 5;
+
         internal static bool CanPlan(bool suggest, bool expand, bool panelOpen, bool manualDraft,
             uint elapsed, uint day, int observedCount, ulong added, ulong lastAdded) =>
             (suggest || expand) && !panelOpen && !manualDraft && elapsed >= day / 4 &&

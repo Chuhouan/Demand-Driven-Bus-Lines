@@ -23,7 +23,7 @@ namespace DemandBusLines.Planning
         Placing, Removing, RemovingStops, StopsRemoved, Emitting, Complete, LimitedNetwork, ExistingNetwork,
         TooFewSites, MissingStopPrefab, TooFewConfirmedStops, Auditing, AuditFailed, CoverageFailed,
         PreparingPreview, PreviewReady, PreviewStale, CheckingPassengers, PassengerCheckFailed,
-        DirectApplied, DirectCreationFailed, Cancelled, PlanningFailed
+        DirectApplied, DirectPartiallyApplied, DirectCreationFailed, Cancelled, PlanningFailed, VehicleSelectionIncompatible
     }
 
     // A planning pass advances in stages during Modification1. Large single steps can
@@ -93,12 +93,12 @@ namespace DemandBusLines.Planning
         private NativeList<RoadsideStop> _resolvedSites;
         private readonly List<Entity> _stopsToRemove = new List<Entity>();
         private readonly List<Entity> _linesToRemove = new List<Entity>();
-        private bool _clearMapLines;
+        private bool _clearCityBusLines;
 
         private Stage _stage = Stage.Idle;
         private bool _needsReclaim;
         private int _emitCursor;
-        private int _retireCursor;
+        private int _retireCursor, _retiredLineCount;
         private int _stopRemoveCursor;
         private NetworkScale _scale;
         private float _auditDeadline;
@@ -163,7 +163,7 @@ namespace DemandBusLines.Planning
             return true;
         }
 
-        private void RequestClearLines(bool allTransport)
+        private void RequestClearLines(bool cityBusLines)
         {
             if (PendingSwap || IsBusy)
             {
@@ -176,7 +176,8 @@ namespace DemandBusLines.Planning
             LastCoverage = default;
             _retireCursor = 0;
             _emitCursor = 0;
-            _clearMapLines = allTransport;
+            _clearCityBusLines = cityBusLines;
+            _retiredLineCount = 0;
             _linesToRemove.Clear();
             _stage = Stage.Retire;
             Status = PlannerStatus.Removing;
@@ -291,12 +292,19 @@ namespace DemandBusLines.Planning
                 if (_selectionWork != null && _previewMode && !_previewStale)
                 {
                     try { StepSelection(); }
-                    catch (Exception ex) { StopSizing(); _automaticPlan = false; ModEntry.Log.Warn($"Selection estimate failed: {ex}"); }
+                    catch (Exception ex)
+                    {
+                        StopSizing();
+                        SelectionEstimateFailed = true;
+                        _automaticPlan = false;
+                        ModEntry.Log.Warn($"Selection estimate failed: {ex}");
+                    }
                     return;
                 }
                 try
                 {
                     FlushOwnershipChanges();
+                    FlushCapacityChanges();
                     MaintainNetwork();
                 }
                 catch (Exception ex)
@@ -389,8 +397,8 @@ namespace DemandBusLines.Planning
                     }
                     FindTransitHubs(options);
                     Progress = 0.45f;
-                    _stage = Stage.Backbone;
-                    Status = PlannerStatus.Backbone;
+                    _stage = _backgroundPreview ? Stage.PreviewBuild : Stage.Backbone;
+                    Status = _backgroundPreview ? PlannerStatus.PreparingPreview : PlannerStatus.Backbone;
                     break;
 
                 case Stage.Backbone:
@@ -475,12 +483,14 @@ namespace DemandBusLines.Planning
                 case Stage.PreviewBuild:
                     if (!PrepareBaselineStep()) break;
                     if (_previewStale) { AbortPlan(PlannerStatus.PreviewStale); break; }
-                    _routeWork ??= BuildPreviewSteps(options).GetEnumerator();
+                    _routeWork ??= (_backgroundPreview ? BuildRecommendationSteps(options) : BuildPreviewSteps(options)).GetEnumerator();
                     Advance(ref _routeWork);
                     break;
 
                 case Stage.PreviewEvaluate:
-                    EvaluatePreview(options);
+                    if (_previewStale) { AbortPlan(PlannerStatus.PreviewStale); break; }
+                    _routeWork ??= EvaluatePreviewSteps(options).GetEnumerator();
+                    Advance(ref _routeWork);
                     break;
 
                 case Stage.Expand:
@@ -665,15 +675,19 @@ namespace DemandBusLines.Planning
                     continue;
                 if (upgrades.TryGetBuffer(depot, out DynamicBuffer<Game.Buildings.InstalledUpgrade> installed))
                     Game.Prefabs.UpgradeUtils.CombineStats(ref data, installed, ref prefabs, ref depots);
-                float efficiency = 1f;
-                if (efficiencies.TryGetBuffer(depot, out DynamicBuffer<Game.Buildings.Efficiency> factors))
-                {
-                    efficiency = math.min(Game.Buildings.BuildingUtils.GetEfficiency(factors),
-                        Game.Buildings.BuildingUtils.GetImmediateEfficiency(factors));
-                }
-                capacity += Game.Buildings.BuildingUtils.GetVehicleCapacity(efficiency, data.m_VehicleCapacity);
+                capacity += EffectiveDepotCapacity(depot, data, efficiencies);
             }
             return capacity;
+        }
+
+        private static int EffectiveDepotCapacity(Entity depot, Game.Prefabs.TransportDepotData data,
+            BufferLookup<Game.Buildings.Efficiency> efficiencies)
+        {
+            float efficiency = 1f;
+            if (efficiencies.TryGetBuffer(depot, out var factors))
+                efficiency = math.min(Game.Buildings.BuildingUtils.GetEfficiency(factors),
+                    Game.Buildings.BuildingUtils.GetImmediateEfficiency(factors));
+            return Game.Buildings.BuildingUtils.GetVehicleCapacity(efficiency, data.m_VehicleCapacity);
         }
 
         internal int BusFleetReservedByOtherLines()
@@ -781,12 +795,7 @@ namespace DemandBusLines.Planning
                 FinishWithoutReplacement(PlannerStatus.TooFewSites, "No new route has enough suitable roadside stops");
                 return;
             }
-            if (!ResolveVehicleSelection())
-            {
-                AbortPlan(PlannerStatus.PreviewStale);
-                return;
-            }
-            if (!_stopWriter.Begin(_allLines.AsArray(), _allStops.AsArray(), _scale.TransferSnap, _graph.BlockLength, _stopModels))
+            if (!_stopWriter.Begin(_allLines.AsArray(), _allStops.AsArray(), _scale.TransferSnap, _graph.BlockLength, _stopModels, retryFailedStops: _applyPreview, excludedStops: _activeRebuild?.Stops))
             {
                 FinishWithoutReplacement(PlannerStatus.MissingStopPrefab, "No native bus stop prefab available");
                 return;
@@ -866,6 +875,7 @@ namespace DemandBusLines.Planning
 
         private void FinishWithoutReplacement(PlannerStatus status, string reason)
         {
+            FailCityRebuild("rebuildStopped");
             _stopWriter.RemoveUnusedAuditStops(kept: null);
             _stage = Stage.Done;
             Progress = 1f;
@@ -923,9 +933,9 @@ namespace DemandBusLines.Planning
             while (_retireCursor < end)
             {
                 Entity route = _linesToRemove[_retireCursor++];
-                if (!_clearMapLines && IsProtectedRoute(route)) continue;
-                if (!Live(route) || !EntityManager.HasComponent<TransportLine>(route)) continue;
+                if (!IsServiceBus(route) || (!_clearCityBusLines && IsProtectedRoute(route))) continue;
                 _writer.Retire(route);
+                _retiredLineCount++;
                 ForgetGeneratedRoute(route);
             }
             if (_retireCursor < _linesToRemove.Count)
@@ -934,8 +944,8 @@ namespace DemandBusLines.Planning
             }
 
             PruneDeleted();
-            if (!_clearMapLines) _writer.RemoveDetachedBoardingEndpoints();
-            ModEntry.Log.Info($"Cleared {_linesToRemove.Count} transport lines (citywide: {_clearMapLines}).");
+            if (!_clearCityBusLines) _writer.RemoveDetachedBoardingEndpoints();
+            ModEntry.Log.Info($"Cleared {_retiredLineCount} bus lines (citywide: {_clearCityBusLines}).");
             _linesToRemove.Clear();
             Progress = 1f;
             _stage = Stage.Done;
@@ -952,7 +962,7 @@ namespace DemandBusLines.Planning
             while (_emitCursor < end)
             {
                 int index = _emitCursor++;
-                if (_applyPreview) EmitDraft(options, index, guided: false);
+                if (_applyPreview) EmitDirectDraft(options, index);
                 else if (PrepareNativeDraft(options, index, out bool repaired))
                     EmitDraft(options, index, guided: repaired);
             }
@@ -1280,6 +1290,8 @@ namespace DemandBusLines.Planning
             int connectors = 0;
             float maxSpan = 0f;
             var keptStops = new HashSet<Entity>();
+            var roadNames = new Dictionary<Entity, string>();
+            var names = World.GetExistingSystemManaged<Game.UI.NameSystem>();
             foreach (var draft in accepted)
             {
                 PlannedLine line = _allLines[draft.Value];
@@ -1290,27 +1302,29 @@ namespace DemandBusLines.Planning
                 maxSpan = math.max(maxSpan, line.Span);
                 day += line.DayBuses;
                 night += line.NightBuses;
-                string locale = GameManager.instance.localizationManager.activeLocaleId;
-                if (line.FixedHub != Entity.Null)
-                {
-                    string shuttle = ModLocaleMessages.Translate(locale, "{0} 接驳专线", "{0} shuttle");
-                    _names.Enqueue(draft.Key, string.Format(shuttle, DisplayHubName(line.FixedHub)));
-                    continue;
-                }
-                if (!line.Express && !line.Feeder && !line.Connector) continue;
-                string label = line.Connector ? ModLocaleMessages.Translate(locale, "长距干线", "Long trunk")
-                    : line.Express ? ModLocaleMessages.Translate(locale, "快线", "Express")
-                    : ModLocaleMessages.Translate(locale, "支线", "Feeder");
-                _names.Enqueue(draft.Key, $"{label} {draft.Value + 1}");
+                string roadTitle = _planOptions.UseRoadNames
+                    ? NewRouteRoadTitle(draft.Value, line, names, roadNames) : null;
+                if (!string.IsNullOrWhiteSpace(roadTitle))
+                    _names.Enqueue(draft.Key, roadTitle, report: true);
+                else
+                    ModEntry.Log.Info($"New route naming: entity={draft.Key}, mode=gameNumber.");
             }
-            if (_applyPreview) PublishAppliedPreview();
+            if (_applyPreview) PublishAppliedPreview(accepted);
             foreach (var draft in accepted)
                 _servicePlans[draft.Key] = ServiceProfile.Encode(_allLines[draft.Value]);
+            bool rebuilding = _activeRebuild != null;
+            if (!rebuilding) LimitIncomingFleet(previous,accepted,replace);
             InstallBatch(previous, incoming, replace, keptStops);
             bool addedAutomatically = _automaticPlan;
             _automaticPlan = _backgroundPreview = false;
             // Once the swap has happened, no later reporting error may tear down the new network.
             if (_applyPreview) _pendingRoutes.Clear();
+            if (rebuilding)
+            {
+                FinishCityRebuild(incoming.Count);
+                try { LimitIncomingFleet(previous, accepted, replace: false); }
+                catch (Exception error) { ModEntry.Log.Warn($"Fleet allocation after rebuild unavailable: {error.Message}"); }
+            }
             if (addedAutomatically)
             {
                 foreach (Entity line in incoming) TrackExpansion(line);
@@ -1321,12 +1335,12 @@ namespace DemandBusLines.Planning
             ModEntry.Log.Info($"Committed {incoming.Count} lines, replace={replace}, now tracking {_emitted.Length}.");
             _stage = Stage.Done;
             Progress = 1f;
-            Status = _applyPreview ? PlannerStatus.DirectApplied : requested > 0 && (!LastCoverage.MeetsTarget || accepted.Count < requested)
+            Status = _applyPreview ? (incoming.Count < requested ? PlannerStatus.DirectPartiallyApplied : PlannerStatus.DirectApplied) : requested > 0 && (!LastCoverage.MeetsTarget || accepted.Count < requested)
                 ? PlannerStatus.LimitedNetwork : PlannerStatus.Complete;
             if (_applyPreview)
-                ModEntry.Log.Info($"Direct apply: created all {incoming.Count} selected routes without coverage or path filtering. Estimated day/night vehicles {day}/{night}.");
+                ModEntry.Log.Info($"Direct apply: created {incoming.Count}/{requested} selected routes without coverage or path filtering. Estimated day/night vehicles {day}/{night}.");
             else
-                ModEntry.Log.Info($"Native route audit: {accepted.Count}/{_allLines.Length} routes activated ({connectors} long connections), {nativeLength / 1000f:F2} km of approved service, widest stop span {maxSpan / 1000f:F2} km. Estimated day/night vehicles {day}/{night}.");
+                ModEntry.Log.Info($"Native route audit: {accepted.Count}/{_allLines.Length} routes activated ({connectors} long connections), {nativeLength / 1000f:F1} km of approved service, widest stop span {maxSpan / 1000f:F1} km. Estimated day/night vehicles {day}/{night}.");
         }
 
         private JourneyCoverage.Result MeasureVerified(PlannerOptions options,

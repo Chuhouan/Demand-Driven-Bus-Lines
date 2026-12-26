@@ -4,7 +4,7 @@
 		<TargetFramework>net48</TargetFramework>
 		<OutputType>Library</OutputType>
 		<AssemblyName>DemandBusLines</AssemblyName>
-		<Version>0.11.0</Version>
+		<Version>0.11.28</Version>
 		<RootNamespace>DemandBusLines</RootNamespace>
 		<LangVersion>latest</LangVersion>
 		<NoStdLib>true</NoStdLib>

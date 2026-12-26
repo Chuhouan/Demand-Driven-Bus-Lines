@@ -7,9 +7,9 @@ namespace DemandBusLines.Evaluation
     {
         // A game day contains 32 closed statistics samples. Drop partial periods
         // so the first or last column never makes a complete period look quiet.
-        internal static long[] Sum(IReadOnlyList<long> readings, int days, int points)
+        internal static long[] Sum(IReadOnlyList<long> readings, int samples, int points)
         {
-            int samples = days * 32;
+            if (samples <= 0 || points < 1) return Array.Empty<long>();
             int count = Math.Min(points, readings.Count / samples);
             var result = new long[count];
             int first = readings.Count - count * samples;

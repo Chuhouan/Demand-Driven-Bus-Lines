@@ -1,0 +1,7 @@
+# Preserve the source bytes recorded in the portable PDB and Windows package.
+DemandBusLines/**/*.cs -text
+DemandBusLines/UI/DemandBusLines.mjs -text
+DemandBusLines/UI/DemandBusLines.css -text
+DemandBusLines/mod.json -text
+DemandBusLines/DemandBusLines.csproj -text
+DemandBusLines/Properties/PublishConfiguration.xml -text

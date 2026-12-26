@@ -37,6 +37,20 @@ namespace DemandBusLines.Planning
                 if (!Live(_emitted[i])) { ForgetGeneratedRoute(_emitted[i]); _emitted.RemoveAtSwapBack(i); }
         }
 
+        internal bool IsCapacityHeld(Entity route) =>
+            _servicePlans.TryGetValue(route,out uint plan) && (plan & ServiceProfile.CapacityHold)!=0;
+
+        // Only clear Inactive for a suspension created here. Never touch swap backups.
+        private void SetCapacityHold(Entity route,bool hold)
+        {
+            if (!Live(route) || IsSwapBackup(route) || !_servicePlans.TryGetValue(route,out uint plan)) return;
+            bool held=(plan & ServiceProfile.CapacityHold)!=0;
+            bool inactive=RouteUtils.CheckOption(EntityManager.GetComponentData<Route>(route),RouteOption.Inactive);
+            if (!held && (!hold || inactive)) return;
+            if (hold!=inactive) SetPaused(route,hold);
+            _servicePlans[route]=hold?plan|ServiceProfile.CapacityHold:plan&~ServiceProfile.CapacityHold;
+        }
+
         private void SetPaused(Entity entity, bool paused)
         {
             if (!Live(entity)) return;
@@ -94,10 +108,16 @@ namespace DemandBusLines.Planning
 
         internal (int Failed, int Routing) SwapHealth()
         {
-            int failed = 0, pending = 0;
+            int failed = _trialKind == 0 ? 0 : Math.Max(0, _trialNewCount - _swapNew.Count);
+            int pending = 0;
             foreach (Entity route in _swapNew)
             {
-                if (!Live(route) || !_writer.HasBoardingStops(route)) { failed++; continue; }
+                if (!Live(route) || !_writer.HasBoardingStops(route) ||
+                    RouteUtils.CheckOption(EntityManager.GetComponentData<Route>(route), RouteOption.Inactive))
+                {
+                    failed++;
+                    continue;
+                }
                 int issue = Fault(route, out _, out bool routing);
                 if (routing) pending++;
                 else if (issue != 0) failed++;
@@ -109,10 +129,21 @@ namespace DemandBusLines.Planning
         {
             _resolveSwap = null;
             if (!PendingSwap) return;
-            if (keepNew && !_swapNew.Any(Live))
+            if (keepNew)
             {
-                Notify("新线已不存在，请恢复旧网。", "No new lines remain. Restore the previous network.");
-                return;
+                if (!_swapNew.Any(Live))
+                {
+                    Notify("新线已不存在，请恢复旧网。", "No new lines remain. Restore the previous network.");
+                    return;
+                }
+                // Recheck immediately before retiring any old line. The game can
+                // invalidate a path after the player opens the confirmation card.
+                var health = SwapHealth();
+                if (health.Failed > 0 || health.Routing > 0)
+                {
+                    NotifyAction(health.Failed > 0 ? "swapKeepBroken" : "swapKeepRouting");
+                    return;
+                }
             }
             int spared = 0;
             // Restore old service first. An exception cannot leave both networks retired.

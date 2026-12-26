@@ -28,12 +28,11 @@ namespace DemandBusLines.Planning
         {
             if (_repairStatus.TryGetValue(route, out var previous) && previous == state) return;
             _repairStatus[route] = state;
-            RecordActivity(activity, EntityManager.TryGetComponent(route, out RouteNumber n) ? n.m_Number : 0);
+            RecordActivity(activity, EntityManager.TryGetComponent(route, out RouteNumber n) ? n.m_Number : 0, route);
         }
         private (Entity, Entity) _lastCorridor;
         private Entity _repairTarget;
         private EntityQuery _allTransportQuery;
-        internal int TransportCount => _allTransportQuery.CalculateEntityCount();
         internal int RoadsideCount
         {
             get
@@ -50,7 +49,9 @@ namespace DemandBusLines.Planning
         {
             autoImprove=_autoImprove,autoStructure=_autoStructure,autoRelocate=_autoRelocate,autoJudge=_autoJudge,
             operations=CitySettings(), evolution=EvolutionView(),
-            fleetMode = _cityFleetMode, autoRepair = AutoRepair, autoExpand = AutoExpand,
+            fleetMode = _cityFleetMode, fleetModeLocked = IsBusy || _needsReclaim,
+            trialInspectionBlocked = TrialInspectionBlocked,
+            autoRepair = AutoRepair, autoExpand = AutoExpand,
             paused = _pausedByPlayer, suspended = _maintenanceSuspended,
             lastScan = _lastScanFrame.HasValue ? ElapsedMinutes(_lastScanFrame.Value) : -1,
             nextScan = _timersSet ? MinutesLeft(_lastCheck, 1024) : -1,
@@ -62,7 +63,7 @@ namespace DemandBusLines.Planning
         };
 
         private uint? _lastScanFrame;
-        private readonly List<(uint Frame, string Key, int Line)> _activity = new List<(uint, string, int)>();
+        private readonly List<(uint Frame, string Key, int Line, Entity Route)> _activity = new List<(uint, string, int, Entity)>();
         private int ElapsedMinutes(uint frame) => _clock == null ? 0 :
             (int)(unchecked(_clock.frameIndex - frame) / GameUnits.TicksPerMinute);
         private int MinutesLeft(uint frame, uint interval)
@@ -72,7 +73,7 @@ namespace DemandBusLines.Planning
             return elapsed >= interval ? 0 : (int)Math.Ceiling((interval - elapsed) / GameUnits.TicksPerMinute);
         }
         private object ActivitySnapshot() => _activity.Select(e =>
-            new { key = e.Key, line = e.Line, ago = ElapsedMinutes(e.Frame) }).ToArray();
+            new { key = e.Key, line = e.Line, routeKey = e.Route.Index, routeVersion = e.Route.Version, ago = ElapsedMinutes(e.Frame) }).ToArray();
         // Keep frequent interval updates from displacing repair and planning events.
         internal void RecordDispatch(int changes)
         {
@@ -81,16 +82,29 @@ namespace DemandBusLines.Planning
                 unchecked(_clock.frameIndex - _activity[0].Frame) < GameUnits.TicksPerDay / 24)
             {
                 var recent = _activity[0];
-                _activity[0] = (recent.Frame, recent.Key, recent.Line + changes);
+                _activity[0] = (recent.Frame, recent.Key, recent.Line + changes, Entity.Null);
                 return;
             }
             RecordActivity("dispatchChanged", changes);
         }
-        private void RecordActivity(string key, int line = 0)
+        private void RecordActivity(string key, int line = 0, Entity route = default)
         {
             if (_clock == null) return;
             if (_activity.Count == 12) _activity.RemoveAt(11);
-            _activity.Insert(0, (_clock.frameIndex, key, line));
+            _activity.Insert(0, (_clock.frameIndex, key, line, route));
+            switch (key)
+            {
+                case "suggestReady":
+                case "repairVerified":
+                case "additionCreated":
+                case "additionUsed":
+                case "additionEmpty":
+                case "additionNoBus":
+                case "keptTrial":
+                case "undoneTrial":
+                    ModEntry.Log.Info($"Operations activity: {key}, route {line}.");
+                    break;
+            }
         }
 
         private void ResetMaintenance()
@@ -127,7 +141,7 @@ namespace DemandBusLines.Planning
         {
             bool trialOption=key=="autoImprove" || key=="autoStructure" || key=="autoRelocate" || key=="autoJudge";
             if ((IsBusy && !(_building!=null && (key=="paused" || (trialOption && value==0)))) ||
-                _needsReclaim || (PendingSwap && !trialOption && key!="paused")) return false;
+                _needsReclaim) return false;
             if (key == "paused")
             {
                 if (value != 0 && value != 1) return false;
@@ -157,6 +171,11 @@ namespace DemandBusLines.Planning
             }
             if (action == "repair")
             {
+                if (_swapNew.Contains(route))
+                {
+                    NotifyAction("lineTrial");
+                    return;
+                }
                 if (IsProtectedRoute(route))
                 {
                     Notify("线路已保护，请先解除锁定或确认名称及站序。","Protected line. Unlock it or accept the edited name and stops first.");
@@ -183,7 +202,7 @@ namespace DemandBusLines.Planning
                     StaleNetwork();
                 else Notice = "";
             }
-            else Notify("操作未生效，请检查线路保护或调度状态。", "Check protection and dispatch settings.");
+            else Notify("操作未生效，请检查线路保护或调度状态。", "Not applied. Check protection and dispatch settings.");
         }
 
         // 0 healthy, 1 path or access needs refreshing, 2 missing infrastructure.
@@ -252,6 +271,7 @@ namespace DemandBusLines.Planning
             MarkUpdated(route);
             _writer.RefreshPassengerPaths(route);
             ReportRepair(route,"repairPending","repairRequested");
+            ModEntry.Log.Info($"Requested route path repair: line {BusNo(route)}, automatic={automatic}.");
             _lastRepair[route] = _clock.frameIndex;
             _repairCount.TryGetValue(route, out int attempts);
             _repairCount[route] = attempts+1;
@@ -321,7 +341,8 @@ namespace DemandBusLines.Planning
             if (_offer!=null || !AutomationRules.CanPlan(AutoSuggest, AutoExpand, PanelOpen, _previewMode && !_backgroundPreview,
                 unchecked(frame - _lastPlan), GameUnits.TicksPerDay, ObservedJourneyCount,
                 _sampler.AddedSinceLoad, _lastAdded)) return;
-            if (!RequestPreview(0)) return;
+            if (!RequestPreview(AutomationRules.RecommendationLimit)) return;
+            _extension = true;
             _lastPlan = frame;
             _lastAdded = _sampler.AddedSinceLoad;
             _automaticPlan = _backgroundPreview = true;
@@ -344,7 +365,7 @@ namespace DemandBusLines.Planning
                     else
                     {
                         if (_repairStatus.Remove(route))
-                            RecordActivity("repairVerified", EntityManager.TryGetComponent(route,out RouteNumber number) ? number.m_Number : 0);
+                            RecordActivity("repairVerified", EntityManager.TryGetComponent(route,out RouteNumber number) ? number.m_Number : 0, route);
                         _repairCount.Remove(route);
                     }
                     continue;
@@ -367,7 +388,7 @@ namespace DemandBusLines.Planning
         private void TrackExpansion(Entity line)
         {
             _expansionFollowup[line] = OperationHistory.Limit;
-            RecordActivity("additionCreated", EntityManager.TryGetComponent(line,out RouteNumber number) ? number.m_Number : 0);
+            RecordActivity("additionCreated", EntityManager.TryGetComponent(line,out RouteNumber number) ? number.m_Number : 0, line);
         }
 
         internal void ObserveExpansion(Entity route, bool running, int aboard, int vehicles)
@@ -378,7 +399,7 @@ namespace DemandBusLines.Planning
             if (aboard == 0 && remaining > 1) { _expansionFollowup[route] = remaining - 1; return; }
             _expansionFollowup.Remove(route);
             RecordActivity(aboard > 0 ? "additionUsed" : vehicles > 0 ? "additionEmpty" : "additionNoBus",
-                EntityManager.TryGetComponent(route,out RouteNumber number) ? number.m_Number : 0);
+                EntityManager.TryGetComponent(route,out RouteNumber number) ? number.m_Number : 0, route);
         }
 
         private void AdvanceExpansion()

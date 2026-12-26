@@ -25,7 +25,8 @@ namespace DemandBusLines
         public int ObservedShare { get; set; } = 80;
         [Game.Settings.SettingsUISlider(min = 1, max = 4)]
         public float MaxDetourRatio { get; set; } = 1.7f;
-        public bool DirectOnly { get; set; }
+        public bool ShowTransferForecast { get; set; }
+        public bool UseRoadNames { get; set; } = true;
         [Game.Settings.SettingsUISlider(min = 0.5f, max = 12)]
         public float StopSpacingBlocks { get; set; } = 2f;
         [Game.Settings.SettingsUISlider(min = 0.5f, max = 12)]
@@ -73,7 +74,7 @@ namespace DemandBusLines.Planning
         {
             var city = new PlannerSystem();
             city._lastCorridor = (new(8), new(10));
-            city.ApplyCityPreferences(new PlannerOptions { ObservedShare = 43, MaxDetourRatio = 2.25f, DirectOnly = true, StopReachMeters = 437f, TransferSnapMeters = 0f });
+            city.ApplyCityPreferences(new PlannerOptions { ObservedShare = 43, MaxDetourRatio = 2.25f, ShowTransferForecast = true, UseRoadNames = false, StopReachMeters = 437f, TransferSnapMeters = 0f });
             if (city._lastCorridor != default || ModEntry.Options.ObservedShare != 80)
                 throw new Exception("city setting leaked globally or left stale auto-expansion");
             var buffer = new Buffer();
@@ -82,7 +83,7 @@ namespace DemandBusLines.Planning
             Array.Reverse(UI.PlannerPanelSystem.Options);
             restored.Deserialize(buffer);
             buffer.Done();
-            if (restored.CityPreferences.ObservedShare != 43 || !restored.CityPreferences.DirectOnly ||
+            if (restored.CityPreferences.ObservedShare != 43 || !restored.CityPreferences.ShowTransferForecast || restored.CityPreferences.UseRoadNames ||
                 restored.CityPreferences.MaxDetourRatio != 2.25f ||
                 restored.CityPreferences.StopReachMeters != 437f || restored.CityPreferences.TransferSnapMeters != 0f) throw new Exception("city settings failed to round trip");
             var fixedScale = NetworkScale.Measure(137f, restored.CityPreferences);

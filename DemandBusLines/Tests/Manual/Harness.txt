@@ -2,21 +2,29 @@ using System;
 using DemandBusLines.Localization;
 using DemandBusLines.Planning;
 using Game.Common;
+using Game.UI;
 namespace Game.Common {class Deleted{}}
+namespace Game.UI {class NameSystem {}}
+class MockWorld { public T GetExistingSystemManaged<T>() where T:new() => new(); }
 
 
-record struct Entity(int Id) {public static readonly Entity Null=new(0);}
+record struct Entity(int Id) {
+    public static readonly Entity Null=new(0);
+    public int Index => Id;
+    public int Version => Id==0 ? 0 : 1;
+}
 record struct PlannedLine(int ID, Entity FixedHub, int FirstStop, int StopCount, int DayBuses=6,int NightBuses=4,bool Connector=false,bool Express=false,bool Feeder=false,float Span=1);
 class Route {}
 record struct Result(bool MeetsTarget);
 class GameManager { public static GameManager instance=new(); public GameManager localizationManager=>this; public string activeLocaleId=>"en"; }
 class ServiceProfile { public static uint Encode(PlannedLine line)=>10; }
-record struct Site(Entity Road);
+record struct float3(float X,float Y,float Z);
+record struct Site(Entity Road,float3 Position);
 class Destroyed {}
 class Road {}
-class PlannerOptions {}
+class PlannerOptions {public bool UseRoadNames=true;}
 class Bag<T> : List<T> { public int Length=>Count; public Bag<T> AsArray()=>this; }
-enum PlannerStatus { DirectApplied, LimitedNetwork, Complete, Cancelled, PreviewStale, Placing, DirectCreationFailed, Emitting }
+enum PlannerStatus { DirectApplied, DirectPartiallyApplied, LimitedNetwork, Complete, Cancelled, PreviewStale, Placing, DirectCreationFailed, Emitting, VehicleSelectionIncompatible, PreviewReady, PassengerCheckFailed }
 enum Stage { Idle, PreviewCommit, Emit, Done }
 static class EntityManager { public static bool Exists(Entity hub)=>hub.Id>0; public static bool HasComponent<T>(Entity e)=>typeof(T)==typeof(Road)||typeof(T)==typeof(Route); }
 class ModEntry { public static ModEntry Log=new(); public void Info(string s){} public void Warn(string s){} public void Error(string s){} }
@@ -25,22 +33,44 @@ class Harness {
  bool IsBusy=>_stage!=Stage.Idle;
  bool _previewMode=true, _previewStale=false, _applyPreview=false;
  dynamic _previewScenario=new { Token=12 };
- HashSet<int> _previewIds=new(), _previewMeasures=new(),_previewScenarios=new(),_resolvedSites=new(),_plannedLegs=new(),_routeGuidance=new(),_retryLines=new(),_guidedTrials=new(),_stopTrials=new();
+ HashSet<int> _previewIds=new(), _previewMeasures=new(),_previewScenarios=new(),_plannedLegs=new(),_routeGuidance=new(),_retryLines=new(),_guidedTrials=new(),_stopTrials=new();
+ List<(int Route,int Stop,string Reason,float3? Position)> _directFailures=new();
+ object DirectBuildResult;
  List<int> _manualPreviewIds; string[] _stopModels, _vehicleModels; int[] _previewCommitIds;
  Result LastCoverage; int RequestedLineCount, _emitCursor, _firstReserve=int.MaxValue;
  float Progress; Stage _stage; PlannerStatus Status;
  Bag<PlannedLine> _allLines=new(); Bag<Entity> _lineStops=new();
+ readonly List<Site> _resolvedSites=new();
+ readonly Dictionary<int,string> _previewRoadTitles=new();
+ readonly MockWorld World=new();
  List<KeyValuePair<Entity,int>> _pendingRoutes=new();
+ PlannerOptions _planOptions=new();
  Harness _writer=>this; Harness _stopWriter=>this; dynamic _time=>new { normalizedTime=0 };
  List<int> published=new(); int failedStop=-1, failedRoute=-1, retired;
  void ResetPreview() => _previewMode=false;
+ bool rejectVehicleSelection;
+ bool ResolveVehicleSelection(out PlannerStatus failure)
+ {
+   failure=PlannerStatus.VehicleSelectionIncompatible;
+   return !rejectVehicleSelection;
+ }
  void BeginStopPlacement()=>FinishStopPlacement(new());
  void BeginAudit()=>throw new Exception("Unexpected audit");
  bool PrepareNativeDraft(PlannerOptions o,int index,out bool repaired)=>throw new Exception("Unexpected precheck");
- (Entity, Site) ResolvedAt(int i,int j)=>(i==failedStop ? Entity.Null : new Entity(i*10+j+1), new Site(new(5)));
+ (Entity Stop, Site Site) ResolvedAt(int i,int j)=>(i==failedStop && j==0 ? Entity.Null : new Entity(i*10+j+1), new Site(new(5),new(12,0,45)));
+ string FailureAt(int i,int j)=>"stopPlacementMissing";
  void FinishWithoutReplacement(PlannerStatus status,string reason){Status=status;_stage=Stage.Done;}
  void Retire(Entity e){destroyed.Add(e.Id);retired++;}
- bool _replaceNetwork,_cancelRequested;
+ void ForgetGeneratedRoute(Entity e){_emitted.Remove(e);_servicePlans.Remove(e);}
+ bool _replaceNetwork,_cancelRequested,_extension=false;
+ bool _cityRebuildPreview=false;
+ object _activeRebuild=null;
+ readonly List<KeyValuePair<Entity,int>> _passengerDrafts=new();
+ bool MatchesRebuildScope(object scope,string phase)=>true;
+ void FailCityRebuild(string reason)=>throw new Exception("Unexpected rebuild");
+ void FinishCityRebuild(int built)=>throw new Exception("Unexpected rebuild");
+ void ReportCityRebuild(object scope,string reason)=>throw new Exception("Unexpected rebuild");
+ void BeginPassengerAudit(List<KeyValuePair<Entity,int>> lines,float nativeLength)=>throw new Exception("Unexpected rebuild audit");
  int failPublish=-1;
  Bag<Entity> _emitted=new(){new(101),new(102)};
  Dictionary<Entity,uint> _servicePlans=new(){{new(101),7},{new(102),9}};
@@ -54,6 +84,8 @@ class Harness {
  bool _automaticPlan=false, _backgroundPreview=false;
  bool stale;
  void Notify(string zh,string en){}
+ string blockedAction;
+ void NotifyAction(string key)=>blockedAction=key;
  readonly List<Entity> monitored=new();
  void TrackExpansion(Entity line){
    if(!_emitted.Contains(line))throw new Exception("Observed before install");
@@ -61,18 +93,22 @@ class Harness {
  }
  bool IsRepeatableBaseline()=>!stale;
  void StaleNetwork(){Status=PlannerStatus.PreviewStale;}
+ void LimitIncomingFleet(Entity[] previous,List<KeyValuePair<Entity,int>> accepted,bool replace) {}
  void InstallBatch(Entity[] previous,List<Entity> incoming,bool replace,HashSet<Entity> kept){
    RemoveUnusedAuditStops(kept);
    if(replace)_emitted.Clear();
    _emitted.AddRange(incoming);
  }
  void RestoreActiveFleetTarget(){}
- void PublishAppliedPreview(){}
+ void PublishAppliedPreview(List<KeyValuePair<Entity,int>> accepted){}
  void RemoveUnusedAuditStops(HashSet<Entity> kept){}
  void Publish(Entity e,PlannedLine l){ if(e.Id==failPublish)throw new ApplicationException();published.Add(l.ID); }
  Harness _names=>this;
  dynamic _graph=>new {BlockLength=1f};
- void Enqueue(Entity e,string name){}
+ readonly Dictionary<Entity,string> routeNames=new(){{new(101),"Existing manual name"},{new(102),"Existing generated name"}};
+ void Enqueue(Entity e,string name,bool report=false)=>routeNames[e]=name;
+ (int X,int Z,string Name) ReadPreviewStop(Site site,Game.UI.NameSystem names,Dictionary<Entity,string> cache)
+   => ((int)site.Position.X,(int)site.Position.Z,"Fallback road");
  string DisplayHubName(Entity e)=>"Hub";
  void Activate(Entity e, PlannedLine line,bool night) {}
  void EmitDraft(PlannerOptions options,int index,bool guided){
@@ -81,13 +117,17 @@ class Harness {
    if(index!=failedRoute)_pendingRoutes.Add(new(new(index+1),index));
  }
  Harness(){
-   for(int i=0;i<45;i++){_allLines.Add(new(i,i==3?new Entity(45):Entity.Null,0,i==3?2:6));_previewIds.Add(i);}
+   for(int i=0;i<45;i++){
+     _allLines.Add(new(i,i==3?new Entity(45):Entity.Null,0,i==3?2:6));
+     _previewIds.Add(i);
+     _previewRoadTitles[i]=i==2?"Single named street":$"Start {i} ↔ End {i}";
+   }
  }
 
  void Check(int[] ids,bool replace=false,int stop=-1,int route=-1,int fail=-1,int cancel=-1){
    failedStop=stop;failedRoute=route;failPublish=fail;
-   ApplyPreview(12,ids,new[]{"StopSign"},replace,new[]{"122:1"});
-   if (_stopModels?.Single()!="StopSign" || _vehicleModels?.Single()!="122:1") throw new Exception("lost asset choices");
+   ApplyPreview(12,ids,new[]{"80:1","81:1"},replace,new[]{"122:1","123:2"});
+   if (!_stopModels.SequenceEqual(new[]{"80:1","81:1"}) || !_vehicleModels.SequenceEqual(new[]{"122:1","123:2"})) throw new Exception("lost asset choices");
    if(_stage!=Stage.PreviewCommit)throw new Exception("Refused selection");
    CommitPreview();
    try{
@@ -96,23 +136,63 @@ class Harness {
        EmitBatch(new());
      }
    }catch(ApplicationException){AbortPlan(PlannerStatus.DirectCreationFailed);}
-   bool failed=route>=0||fail>=0||stop>=0||cancel>=0;
+   bool failed=fail>=0||cancel>=0;
+   var expected=ids.Where((id,index)=>index!=stop&&index!=route).ToArray();
+   bool partial=expected.Length!=ids.Length;
    int[] old={101,102};
    if(_backgroundPreview)throw new Exception("Unexpected automatic preview");
    if(_cancelRequested)throw new Exception("Pending cancel"); if(failed) {
      if(Status!=(cancel>=0 ? PlannerStatus.Cancelled:PlannerStatus.DirectCreationFailed)||
         !_emitted.Select(e=>e.Id).SequenceEqual(old)||_servicePlans.Count!=2 ||
         destroyed.Intersect(old).Any()||_pendingRoutes.Count!=0 ||
-        destroyed.Count!=(stop>=0?0:cancel>=0?cancel:ids.Length-(route>=0?1:0)) ||
-        stop<0&&cleanup!=1)throw new Exception("Rollback failed");
-   }else{
-     if(!published.SequenceEqual(ids)||Status!=PlannerStatus.DirectApplied||RequestedLineCount!=ids.Length||
-        destroyed.Count!=0||_emitted.Count!=ids.Length+(replace?0:2)||
-        _servicePlans.Count!=ids.Length+2) throw new Exception("Unexpected acceptance or replacement");
+        destroyed.Count!=(cancel>=0?cancel:ids.Length) || cleanup!=1)throw new Exception("Rollback failed");
+   } else if (expected.Length==0) {
+     if(Status!=PlannerStatus.DirectCreationFailed || !_emitted.Select(e=>e.Id).SequenceEqual(old) ||
+        DirectBuildResult==null || _pendingRoutes.Count!=0 || published.Count!=0)
+         throw new Exception("A batch with no complete line replaced old service");
+   } else {
+     if(!published.SequenceEqual(expected) ||
+        Status!=(partial?PlannerStatus.DirectPartiallyApplied:PlannerStatus.DirectApplied) || RequestedLineCount!=ids.Length||
+        destroyed.Count!=0||_emitted.Count!=expected.Length+((!replace||partial)?2:0)||
+        _servicePlans.Count!=expected.Length+2 || (DirectBuildResult!=null)!=partial)
+       throw new Exception("Unexpected acceptance, report or replacement");
    }
+   if(routeNames[new Entity(101)]!="Existing manual name"||routeNames[new Entity(102)]!="Existing generated name")
+     throw new Exception("Existing route names changed");
+   if(!failed){
+     for(int i=0;i<ids.Length;i++){
+       if(i==stop||i==route)continue;
+       var line=new Entity(i+1);
+       string expectedName=_planOptions.UseRoadNames?_previewRoadTitles[ids[i]]:null;
+       if(routeNames.GetValueOrDefault(line)!=expectedName)
+         throw new Exception("New route did not keep the preview road title after reordering or skipping candidates");
+     }
+   }
+   if(!failed && stop>=0 && !_directFailures.Contains((ids[stop]+1,1,"stopPlacementMissing",new float3(12,0,45))))
+     throw new Exception("Missing original route and stop number");
+   if(!failed && route>=0 && !_directFailures.Contains((ids[route]+1,0,"routeCreationUnavailable",null)))
+     throw new Exception("Missing failed route report");
  }
  static void Main(){
+   if(RoadTitle(new[]{(0,0,"Copperfield Lane"),(20,10,"Short Street"),(70,0,"Mistwood Street"),(-70,0,"Other Street")})
+          !="Copperfield Lane ↔ Mistwood Street" ||
+       RoadTitle(new[]{(0,0,"Copperfield Lane"),(10,0,"Copperfield Lane")})!="Copperfield Lane" ||
+       RoadTitle(new[]{(0,0,"Copperfield Lane"),(10,0,(string)null)})!="Copperfield Lane" ||
+       RoadTitle(new[]{(0,0,(string)null),(10,0,(string)null)},new[]{"Mapped Road"})!="Mapped Road" ||
+       RoadTitle(new[]{(0,0,(string)null),(10,0,(string)null)})!=null)
+     throw new Exception("Wrong preview title or missing-road fallback");
+   var numbered=new Harness();
+   numbered._planOptions.UseRoadNames=false;
+   numbered.Check(new[]{1,3,4});
+   var unnamed = new Harness();
+   unnamed._previewRoadTitles[0]=null;
+   unnamed.ApplyPreview(12,new[]{0},null);
+   if(unnamed.Status==PlannerStatus.Placing || unnamed._pendingRoutes.Count!=0 || unnamed.blockedAction!="buildNameBlocked")
+     throw new Exception("A road-named draft with no road title must identify the blocker and preserve the draft");
+   Console.WriteLine("PASS preview names use distinct or single real roads; game numbering leaves names to the game and missing titles block road-mode commits.");
    RepairHarness.Run();
+   CleanupHarness.Run();
+   LiveBusHarness.Run();
    if (!StopOrderRules.Valid(new[]{2,0,1},4,false) || StopOrderRules.Valid(new[]{1,0},4,false)
        || StopOrderRules.Valid(new[]{0,3,3},4,false) || StopOrderRules.Valid(new[]{0,3,4},4,false)
        || !StopOrderRules.Valid(new[]{0,2},4,true) || StopOrderRules.Valid(new[]{2,0,1},4,true))
@@ -150,12 +230,21 @@ class Harness {
    hub.ApplyPreview(12,new[]{3},null,false);
    if(hub._stage!=Stage.PreviewCommit)throw new Exception("Hub preview must allow an append");
    Console.WriteLine("PASS separate hub preview allows append only and refuses ordinary routes");
+   var incompatible = new Harness { rejectVehicleSelection=true };
+   incompatible.ApplyPreview(12,new[]{0},new[]{"80:1"},false,new[]{"122:1"});
+   incompatible.CommitPreview();
+   if(incompatible.Status!=PlannerStatus.VehicleSelectionIncompatible || !incompatible._previewMode ||
+      incompatible._applyPreview || incompatible._pendingRoutes.Count!=0 || incompatible._allLines.Count!=45)
+     throw new Exception("An incompatible bus selection must preserve the draft before any placement");
+   Console.WriteLine("PASS incompatible vehicle choice keeps the draft for correction");
    var ids=Enumerable.Range(0,45).ToArray();
    foreach(bool replace in new[]{false,true}){
     new Harness().Check(ids,replace);new Harness().Check(new[]{3},replace);new Harness().Check(new[]{33,3,1,14},replace);
     new Harness().Check(ids,replace,stop:8);new Harness().Check(ids,replace,route:25);
+    new Harness().Check(new[]{33,3,1,14},replace,stop:1,route:2);
+    new Harness().Check(new[]{0},replace,stop:0);
     foreach(int n in new[]{1,20,45})new Harness().Check(ids,replace,fail:n);
     foreach(int n in new[]{0,1,44})new Harness().Check(ids,replace,cancel:n);
-    Console.WriteLine($"PASS replace={replace}, 45/45, hub-only, custom order, stop and route failures, 3 publish failures, 3 cancellations.");
+    Console.WriteLine($"PASS replace={replace}, 45/45, hub-only, custom order, partial successes with original route and stop numbers, zero-success preservation, 3 publish failures, 3 cancellations.");
    }
  }

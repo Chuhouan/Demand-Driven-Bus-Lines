@@ -28,15 +28,20 @@ namespace DemandBusLines.UI
         {
             public int Token { get; set; }
             public int[] Routes { get; set; }
+            public int Epoch { get; set; }
             public string[] StopModels { get; set; }
             public string[] VehicleModels { get; set; }
             public bool Replace { get; set; }
+            public bool Addition { get; set; }
+            public bool? RoadNaming { get; set; }
+            public int RebuildToken { get; set; }
             public int Existing { get; set; }
         }
 
         private sealed class PreviewRequest
         {
             public int Limit { get; set; }
+            public int Epoch { get; set; }
             public string[] Hubs { get; set; }
         }
 
@@ -56,14 +61,38 @@ namespace DemandBusLines.UI
             public string[] Targets { get; set; }
             public string Action { get; set; }
             public int Value { get; set; }
+            public int? Hours { get; set; }
+            public int? Protection { get; set; }
+            public int? Threshold { get; set; }
+            public int? PeakLimit { get; set; }
+            public int? QueueLimit { get; set; }
         }
 
         private const string Group = "demandBusLines";
+        // The save codec must still round-trip advanced values from earlier cities.
+        private static readonly string[] Retired = {
+            nameof(PlannerOptions.JobWeight),
+            nameof(PlannerOptions.SchoolWeight),
+            nameof(PlannerOptions.ObservedWorkWeight),
+            nameof(PlannerOptions.ObservedSchoolWeight),
+            nameof(PlannerOptions.ObservedShoppingWeight),
+            nameof(PlannerOptions.ObservedLeisureWeight),
+            nameof(PlannerOptions.ObservedHomeWeight),
+            nameof(PlannerOptions.MaxDetourRatio),
+            nameof(PlannerOptions.MaxRouteOverlap),
+            nameof(PlannerOptions.MaxBackboneLines),
+            nameof(PlannerOptions.MaxFeederLines),
+            nameof(PlannerOptions.MaxExpressLines),
+            nameof(PlannerOptions.BuildFeederLines),
+            nameof(PlannerOptions.MinStopsPerLine),
+            nameof(PlannerOptions.MaxStopsPerLine)
+        };
         internal static readonly PropertyInfo[] Options = typeof(PlannerOptions)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(property => property.CanRead && property.CanWrite &&
                 property.GetCustomAttribute<SettingsUISectionAttribute>() != null &&
-                property.GetCustomAttribute<SettingsUIHiddenAttribute>() == null &&
+                (property.GetCustomAttribute<SettingsUIHiddenAttribute>() == null || Retired.Contains(property.Name) ||
+                    property.Name == nameof(PlannerOptions.UseRoadNames)) &&
                 property.GetCustomAttribute<SettingsUIButtonAttribute>() == null &&
                 (property.PropertyType == typeof(bool) || property.PropertyType == typeof(int) || property.PropertyType == typeof(float)))
             .OrderBy(property => property.MetadataToken)
@@ -93,6 +122,7 @@ namespace DemandBusLines.UI
         private ValueBinding<string> _settingFeedback;
         private ValueBinding<string> _locale;
         private ValueBinding<string> _stopModels, _vehicleModels;
+        private string _lastStopModels, _lastVehicleModels;
         private ValueBinding<string> _hubChoices;
         private ValueBinding<string> _selection;
         private ValueBinding<string> _operations;
@@ -100,9 +130,10 @@ namespace DemandBusLines.UI
         private Entity _openingLine;
         private int _openingRequest, _openingFrames;
         private ValueBinding<string> _automation;
-        private int _roadsideCount;
+        private bool _watchReport, _haveHeading;
         private bool _open;
         private int _refreshFrames;
+        private float2 _plannerHeading = new float2(1, 0);
         private int _settingRevision;
 
         public override GameMode gameMode => GameMode.Game;
@@ -111,6 +142,8 @@ namespace DemandBusLines.UI
         protected override void OnCreate()
         {
             base.OnCreate();
+            _reportClock = GetEntityQuery(ComponentType.ReadOnly<Game.Common.TimeData>());
+            RegisterLiveTravel();
             _serviceConfig = GetEntityQuery(ComponentType.ReadOnly<UITransportConfigurationData>());
             _planner = World.GetOrCreateSystemManaged<PlannerSystem>();
             AddBinding(_available = new ValueBinding<bool>(Group, "available", false));
@@ -134,19 +167,33 @@ namespace DemandBusLines.UI
             AddBinding(new TriggerBinding(Group, "cancelPlan", () => Run(_planner.RequestCancel)));
             AddBinding(new TriggerBinding<string>(Group, "measureSelection", json => ReadSelection(json, false)));
             AddBinding(new TriggerBinding<bool>(Group, "watch", Watch));
+            AddBinding(new TriggerBinding<bool>(Group, "watchReport", visible =>
+            {
+                _watchReport = visible && _open && IsInCity();
+                if (_watchReport) UpdatePassengerSeries();
+            }));
+            AddBinding(new TriggerBinding(Group, "refreshAssets", () =>
+            {
+                if (_open && IsInCity() && !_planner.IsBusy) RefreshAssets();
+            }));
+            AddBinding(new TriggerBinding<string>(Group, "planExtension", json => StartPlanFromPanel(json, false)));
+            AddBinding(new TriggerBinding<string>(Group, "planCityRebuild", json => StartPlanFromPanel(json, true)));
             AddBinding(new TriggerBinding<int>(Group, "preview", limit => Run(() => _planner.RequestPreview(limit))));
             AddBinding(new TriggerBinding<string>(Group, "previewHubs", PreviewWithHubs));
             AddBinding(new TriggerBinding<int>(Group, "previewCount", limit => Run(() => _planner.SelectPreviewCount(limit))));
             AddBinding(new TriggerBinding<string>(Group, "applyPreview", ApplyPreview));
+            AddBinding(new TriggerBinding<string>(Group, "reviewCityRebuild", json => ReadSelection(json, false, reviewRebuild: true)));
             AddBinding(new TriggerBinding<string>(Group, "reviewCleanup", kind => Run(() =>
             {
-                if (kind == "stops") _roadsideCount = _planner.RoadsideCount;
+                if (kind != "lines" && kind != "cityBus") return;
                 _planner.ReviewCleanup(kind);
             })));
             AddBinding(new TriggerBinding<int>(Group, "clearLines", token => Run(() => _planner.ConfirmCleanup("lines", token))));
-            AddBinding(new TriggerBinding<int>(Group, "clearMapLines", token => Run(() => _planner.ConfirmCleanup("map", token))));
-            AddBinding(new TriggerBinding<int>(Group, "clearRoadsideStops", token => Run(() => _planner.ConfirmCleanup("stops", token))));
-            AddBinding(new TriggerBinding<string>(Group, "setOption", SetOption));
+            AddBinding(new TriggerBinding<int>(Group, "clearCityBusLines", token => Run(() => _planner.ConfirmCleanup("cityBus", token))));
+            AddBinding(new TriggerBinding<int>(Group, "locateBuildFailure", index =>
+            {
+                if (_open && IsInCity()) _planner.LocateBuildFailure(index);
+            }));
             AddBinding(new TriggerBinding<string>(Group, "locateHub", id =>
             {
                 if (_open && IsInCity()) _planner.LocateHub(id);
@@ -155,7 +202,11 @@ namespace DemandBusLines.UI
             AddBinding(new TriggerBinding<string>(Group, "resolveSwap", json => Parse<RouteChange>(json, decision =>
             {
                 if (decision.Epoch != _cityEpoch || decision.Value != _planner.SwapRevision ||
-                    (decision.Action != "keep" && decision.Action != "undo")) return;
+                    (decision.Action != "keep" && decision.Action != "undo"))
+                {
+                    _planner.NotifyAction("trialDecisionBlocked");
+                    return;
+                }
                 Run(() => _planner.RequestSwapDecision(decision.Action == "keep"));
             })));
             AddBinding(new TriggerBinding<string>(Group, "editRoute", json => Parse<RouteEdit>(json,
@@ -163,10 +214,15 @@ namespace DemandBusLines.UI
             AddBinding(new TriggerBinding<string>(Group, "cityOperations", json => Parse<RouteChange>(json, change =>
             {
                 if(change.Epoch!=_cityEpoch || !_open)return;
-                ResolveServicePolicies();
-                _planner.CityCommand(change.Action,change.Value,change.Night,
-                    new Entity {Index=change.Key,Version=change.Version},change.Targets,
-                    World.GetExistingSystemManaged<PoliciesUISystem>());
+                if (change.Action == "reviewCriteria")
+                    _planner.SetReviewCriteria(change.Hours, change.Protection, change.Threshold, change.PeakLimit, change.QueueLimit);
+                else
+                {
+                    ResolveServicePolicies();
+                    _planner.CityCommand(change.Action,change.Value,change.Night,
+                        new Entity {Index=change.Key,Version=change.Version},change.Targets,
+                        World.GetExistingSystemManaged<PoliciesUISystem>());
+                }
                 UpdateOperations();UpdateState();
             })));
             AddBinding(new TriggerBinding<string>(Group, "editService", json => Parse<RouteChange>(json, change =>
@@ -186,6 +242,7 @@ namespace DemandBusLines.UI
             {
                 if (change.Epoch != _cityEpoch) return;
                 _planner.EvolutionAction(new Entity {Index=change.Key,Version=change.Version},change.Action,change.Value);
+                if (change.Action == "review") UpdateAutomation(_planner.ProtectedLineCount());
             })));
             AddBinding(new TriggerBinding<string>(Group, "setAutomation", json => Parse<SettingEdit>(json, edit =>
             {
@@ -194,6 +251,7 @@ namespace DemandBusLines.UI
                     _planner.Notify("设置未更改，请先处理当前任务。", "Finish the current task before changing this setting.");
                     return;
                 }
+                UpdateAutomation(_planner.ProtectedLineCount());
                 UpdateOperations();
             })));
             AddBinding(new TriggerBinding(Group, "resetPlanningOptions", ResetPlanningOptions));
@@ -215,6 +273,7 @@ namespace DemandBusLines.UI
             _open = false;
             _planner.PanelOpen = false;
             _cityEpoch++;
+            _haveHeading = _watchReport = false;
             _serviceConfigured = false;
             _planner.ConfigureServicePolicies(Entity.Null,Entity.Null);
             _state.Update("{}");
@@ -222,8 +281,14 @@ namespace DemandBusLines.UI
             _hubChoices.Update("[]");
             _passengerSeries.Update("{}");
             _lastPassengerSample = null;
+            _watchLiveTravel = false;
+            _lastLiveTravelFrame = null;
+            _lastLiveTravelLog = null;
+            _liveTravel.Update("{}");
+            ModelArtwork.ClearHosts();
             _stopModels.Update("[]");
             _vehicleModels.Update("[]");
+            _lastStopModels = _lastVehicleModels = null;
             _automation.Update("{}");
             _available.Update(false);
             _settingFeedback.Update("{}");
@@ -250,7 +315,12 @@ namespace DemandBusLines.UI
             if (_open && _openingLine != Entity.Null) VerifyLineSelection();
             if (_open && ++_refreshFrames % 8 == 0)
             {
-                if (_refreshFrames % 120 == 0) { UpdateHubChoices(); _roadsideCount = _planner.RoadsideCount; UpdatePassengerSeries(); }
+                if (_refreshFrames % 120 == 0)
+                {
+                    UpdateHubChoices();
+                    if (_watchReport) UpdatePassengerSeries();
+                    if (_watchLiveTravel) UpdateLiveTravel();
+                }
                 if (_refreshFrames % (_planner.HasServiceRequests ? 8 : 64) == 0 && !_planner.IsBusy) UpdateOperations();
                 if (_settingsRoadScale != _planner.PreferenceRoadScale) UpdateSettings();
                 UpdateState();
@@ -260,22 +330,35 @@ namespace DemandBusLines.UI
         private static bool IsInCity() =>
             ModEntry.Options != null && GameManager.instance.gameMode.IsGame() && !GameManager.instance.isGameLoading;
 
+        private void RefreshAssets()
+        {
+            var stops = _planner.StopCatalogue;
+            var buses = _planner.VehicleCatalogue();
+            string stopJson = JsonConvert.SerializeObject(stops);
+            string vehicleJson = JsonConvert.SerializeObject(buses);
+            if (stopJson == _lastStopModels && vehicleJson == _lastVehicleModels) return;
+            _lastStopModels = stopJson;
+            _lastVehicleModels = vehicleJson;
+            _stopModels.Update(stopJson);
+            _vehicleModels.Update(vehicleJson);
+            ModEntry.Log.Info($"City asset scan: {stops.Length} placeable roadside styles, {buses.Length} compatible bus models.");
+        }
+
         private void Watch(bool open)
         {
             _open = open && IsInCity();
             _planner.PanelOpen = _open;
+            if (!_open) _watchReport = _watchLiveTravel = false;
             if (!_open)
             {
                 _openingLine = Entity.Null;
                 _planner.CancelCleanup();
                 return;
             }
-            _roadsideCount = _planner.RoadsideCount;
-            _stopModels.Update(JsonConvert.SerializeObject(_planner.StopCatalogue));
-            _vehicleModels.Update(JsonConvert.SerializeObject(_planner.VehicleCatalogue()));
+            if (!_haveHeading) { _plannerHeading = CameraHeading(); _haveHeading = true; }
+            RefreshAssets();
             UpdateHubChoices();
             _refreshFrames = 0;
-            UpdatePassengerSeries();
             UpdateOperations();
             UpdateState();
             UpdateSettings();
@@ -334,16 +417,26 @@ namespace DemandBusLines.UI
             _operations.Update(JsonConvert.SerializeObject(_planner.OperationsSnapshot()));
         }
 
+        private float2 CameraHeading()
+        {
+            var cameraSystem = World.GetExistingSystemManaged<Game.Rendering.CameraUpdateSystem>();
+            var camera = cameraSystem?.activeCamera ?? UnityEngine.Camera.main;
+            var right = camera != null ? camera.transform.right : UnityEngine.Vector3.right;
+            return math.normalizesafe(new float2(right.x, right.z), new float2(1, 0));
+        }
+
+        private void UpdateAutomation(int locked)
+        {
+            _automation.Update(JsonConvert.SerializeObject(_planner.AutomationSnapshot(locked)));
+        }
+
         private void UpdateState()
         {
             var routeHealth = _planner.ReadRouteHealth();
             var swap = _planner.SwapHealth();
             int locked = _planner.ProtectedLineCount();
-            _automation.Update(JsonConvert.SerializeObject(_planner.AutomationSnapshot(locked)));
-            var cameraSystem = World.GetExistingSystemManaged<Game.Rendering.CameraUpdateSystem>();
-            var camera = cameraSystem?.activeCamera ?? UnityEngine.Camera.main;
-            var right = camera != null ? camera.transform.right : UnityEngine.Vector3.right;
-            var direction = math.normalizesafe(new float2(right.x, right.z), new float2(1, 0));
+            UpdateAutomation(locked);
+            var direction = CameraHeading();
             _selection.Update(_planner.SelectionJson);
             _previewMap.Update(_planner.PreviewMapJson);
             _previewScenario.Update(_planner.PreviewScenarioJson);
@@ -352,19 +445,28 @@ namespace DemandBusLines.UI
                 cityEpoch = _cityEpoch,
                 cameraRightX = math.round(direction.x * 10000f) / 10000f,
                 cameraRightZ = math.round(direction.y * 10000f) / 10000f,
+                plannerRightX = math.round(_plannerHeading.x * 10000f) / 10000f,
+                plannerRightZ = math.round(_plannerHeading.y * 10000f) / 10000f,
                 status = _planner.Status.ToString(),
+                vehicleConflicts = _planner.VehicleConflicts,
+                directBuildResult = _planner.DirectBuildResult,
                 progress = math.saturate(_planner.Progress),
                 busy = _planner.IsBusy,
                 manualDraft = _planner.ManualDraft,
+                extensionDraft = _planner.ExtensionDraft,
+                backgroundRecommendation = _planner.BackgroundRecommendation,
+                cityRebuildPreview = _planner.CityRebuildPreview,
+                rebuildReview = _planner.RebuildReview,
+                selectionEstimateFailed = _planner.SelectionEstimateFailed,
+                rebuildResult = _planner.RebuildResult,
                 canCancel = _planner.CanCancel,
                 canExpand = _planner.CanExpand,
                 lines = routeHealth.Lines,
                 protectedLines = locked,
                 removableLines = math.max(0, routeHealth.Lines - locked),
                 cleanup = _planner.CleanupPreview,
-                allTransportLines = _planner.TransportCount,
-                roadsideStops = _roadsideCount,
-                notice = _planner.Notice,
+                cityBusLines = _planner.CityBusLineCount(),
+                notice = _planner.Notice, noticeKey = _planner.NoticeKey,
                 pendingSwap = _planner.PendingSwap, swapRevision = _planner.SwapRevision,
                 swapOld = _planner.SwapOldCount,
                 swapNew = _planner.SwapNewCount,
@@ -394,26 +496,63 @@ namespace DemandBusLines.UI
 
         private void ApplyPreview(string json) => ReadSelection(json, true);
 
-        private void ReadSelection(string json, bool commit)
+        private void ReadSelection(string json, bool commit, bool reviewRebuild = false)
         {
             if (!IsInCity() || string.IsNullOrEmpty(json)) return;
             PreviewSelection selection;
             try { selection = JsonConvert.DeserializeObject<PreviewSelection>(json); }
             catch (JsonException) { return; }
             if (selection == null) return;
+            if (reviewRebuild)
+            {
+                if (_open && selection.Epoch == _cityEpoch)
+                    Run(() => _planner.ReviewCityRebuild(selection.Token, selection.Routes, selection.RoadNaming));
+                return;
+            }
             if (!commit) Run(() => _planner.ScheduleSelection(selection.Token, selection.Routes, selection.Replace));
             else Run(() =>
             {
+                // Internal maintenance has its own entry point. A player submission must be explicit.
+                if (!_open || selection.Epoch != _cityEpoch || selection.StopModels == null ||
+                    selection.StopModels.Length == 0 || selection.VehicleModels == null || selection.VehicleModels.Length == 0)
+                {
+                    _planner.NotifyAction("buildAssetsBlocked");
+                    return;
+                }
+                if (_planner.CityRebuildPreview)
+                {
+                    if (!selection.Addition && !selection.Replace)
+                        _planner.ConfirmCityRebuild(selection.RebuildToken, selection.Token, selection.Routes,
+                            selection.StopModels, selection.VehicleModels, selection.RoadNaming);
+                    return;
+                }
+                if ((selection.Addition || _planner.ExtensionDraft) &&
+                    (selection.Replace || !_planner.ApproveExtension(selection.Token, selection.Routes)))
+                    return;
                 if (selection.Replace && selection.Existing != _planner.ReadRouteHealth().Lines)
                 {
                     _planner.Notify("现有线路数量已变化，请重算。", "Existing line count changed. Preview again.");
                     return;
                 }
-                _planner.ApplyPreview(selection.Token, selection.Routes, selection.StopModels, selection.Replace, selection.VehicleModels);
+                _planner.ApplyPreview(selection.Token, selection.Routes, selection.StopModels, selection.Replace, selection.VehicleModels, selection.RoadNaming);
             });
         }
 
         private void UpdateHubChoices() => _hubChoices.Update(JsonConvert.SerializeObject(_planner.ReadHubChoices()));
+
+        private void StartPlanFromPanel(string json, bool rebuild)
+        {
+            if (!_open || !IsInCity() || string.IsNullOrEmpty(json)) return;
+            PreviewRequest request;
+            try { request = JsonConvert.DeserializeObject<PreviewRequest>(json); }
+            catch (JsonException) { return; }
+            if (request == null || request.Epoch != _cityEpoch) return;
+            Run(() =>
+            {
+                if (rebuild) _planner.BeginCityRebuild(request.Limit);
+                else _planner.BeginExtension(request.Limit);
+            });
+        }
 
         private void PreviewWithHubs(string json)
         {
@@ -429,7 +568,7 @@ namespace DemandBusLines.UI
             PlannerOptions options = _planner.CityPreferences;
             _settingsRoadScale = _planner.PreferenceRoadScale;
             NetworkScale? scale = _settingsRoadScale > 0f ? NetworkScale.Measure(_settingsRoadScale, options) : (NetworkScale?)null;
-            _settings.Update(JsonConvert.SerializeObject(Options.Select(property =>
+            _settings.Update(JsonConvert.SerializeObject(Options.Where(p=>!Retired.Contains(p.Name)).Select(property =>
             {
                 string group = property.GetCustomAttribute<SettingsUISectionAttribute>().simpleGroup;
                 SettingsUISliderAttribute slider = property.GetCustomAttribute<SettingsUISliderAttribute>();
@@ -456,12 +595,10 @@ namespace DemandBusLines.UI
             })));
         }
 
-        private void SetOption(string message) => SetOptions("[" + message + "]");
-
         private void SetOptions(string message)
         {
             if (!_open || !IsInCity()) return;
-            if (_planner.IsBusy || _planner.PendingSwap) { ReportSettingChange(null, false); return; }
+            if (_planner.IsBusy) { ReportSettingChange(null, false); return; }
             string key = null;
             try
             {
@@ -473,7 +610,7 @@ namespace DemandBusLines.UI
                 {
                     key = edit?.Key;
                     PropertyInfo property = Array.Find(Options, option => option.Name == key);
-                    if (property == null || !math.isfinite(edit.Value)) throw new ArgumentException("Invalid option");
+                    if (property == null || Retired.Contains(key) || !math.isfinite(edit.Value)) throw new ArgumentException("Invalid option");
                     if (property.PropertyType == typeof(bool)) property.SetValue(draft, edit.Value >= 0.5f);
                     else
                     {
@@ -497,7 +634,7 @@ namespace DemandBusLines.UI
 
         private void ResetPlanningOptions()
         {
-            if (!_open || !IsInCity() || _planner.IsBusy || _planner.PendingSwap) return;
+            if (!_open || !IsInCity() || _planner.IsBusy) return;
             _planner.ApplyCityPreferences(null);
             UpdateState();
             ReportSettingChange(null, true);

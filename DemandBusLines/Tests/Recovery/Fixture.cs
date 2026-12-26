@@ -65,7 +65,7 @@ namespace DemandBusLines
     {
         public void ObserveGeneratedName(Entity route, string name, bool playerEdit) { }
     }
-    public class TestLog { public int Warnings; public void Warn(string message) => Warnings++; }
+    public class TestLog { public int Warnings; public void Warn(string message) => Warnings++; public void Info(string message) {} }
 }
 namespace Colossal.Serialization.Entities { public enum Purpose { LoadGame } }
 namespace Unity.Entities

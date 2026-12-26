@@ -63,8 +63,8 @@ class Buffer:IReader,IWriter{
  public void Done(){if(q.Count!=0)throw new Exception("Unread data");}
  public void LegacyFour(){
     var entries=q.ToArray();
-    if((int)entries[0]!=6||(int)entries[^1]!=0)throw new Exception("legacy test needs no operations entries");
-    q=new Queue<object>(entries.Take(entries.Length-9));q.Dequeue();
+    if((int)entries[0]!=7||(int)entries[^3]!=0)throw new Exception("legacy test needs no operations entries");
+    q=new Queue<object>(entries.Take(entries.Length-11));q.Dequeue();
     q=new Queue<object>(new object[]{4}.Concat(q));
  }
 }
@@ -97,6 +97,23 @@ namespace DemandBusLines.Planning{
     var p=new PlannerSystem();
     var profile=ServiceProfile.Encode(new PlannedLine(13,4));
     p._emitted.Add(new(1));p._servicePlans.Add(new(1),profile);p._pendingRoutes.Add(new(new(7),2));
+    p.SetCapacityHold(new(1),true);
+    if(!p.IsCapacityHeld(new(1)) || ServiceProfile.Decode(p._servicePlans[new(1)],true)!=4)
+        throw new Exception("hold lost the schedule");
+    var heldSave=new Buffer();p.Serialize(heldSave);
+    var heldCity=new PlannerSystem();heldCity.Deserialize(heldSave);heldSave.Done();
+    if(!heldCity.IsCapacityHeld(new(101)))throw new Exception("missing hold after reload");
+    heldCity.EntityManager.SetComponentData(new(101),new Game.Routes.Route(InactiveBit));
+    heldCity.SetCapacityHold(new(101),false);
+    if(heldCity.IsCapacityHeld(new(101))||heldCity.EntityManager.GetComponentData<Game.Routes.Route>(new(101)).m_OptionMask!=0)
+        throw new Exception("resume failed");
+    p.SetCapacityHold(new(1),false);
+    p.EntityManager.SetComponentData(new(1),new Game.Routes.Route(InactiveBit));
+    p.SetCapacityHold(new(1),true);p.SetCapacityHold(new(1),false);
+    if(p.IsCapacityHeld(new(1))||p.EntityManager.GetComponentData<Game.Routes.Route>(new(1)).m_OptionMask!=InactiveBit)
+        throw new Exception("manual closure overwritten");
+    p.EntityManager.SetComponentData(new(1),new Game.Routes.Route(0));
+    Console.WriteLine("PASS depot hold persists, resumes after reload and respects manual closures");
     var v4=new Buffer();p.Serialize(v4);v4.LegacyFour();
     var prior=new PlannerSystem();prior.Deserialize(v4);v4.Done();
     if(prior._ops.Balance || prior._ops.Withdraw || prior._ops.Review!=0 || prior.PlanFor(new(101),0)!=profile)
@@ -107,6 +124,11 @@ namespace DemandBusLines.Planning{
     v5Ops.Write(true);v5Ops.Write(false);v5Ops.Write(1);
     v5Ops.Write(new Entity(1));v5Ops.Write(2);v5Ops.Write(1);v5Ops.Write(false);v5Ops.Write(true);
     v5Ops.Write(12);v5Ops.Write(false);v5Ops.Write(1);v5Ops.Write(1);v5Ops.Write(3);
+    var currentOps=new CityOperations{PeakLimit=67,QueueLimit=85};
+    var reviewData=new Buffer();
+    currentOps.Save(reviewData,e=>true);
+    var savedOps=new CityOperations();savedOps.Load(reviewData,true,true);reviewData.Done();
+    if(savedOps.PeakLimit!=67||savedOps.QueueLimit!=85)throw new Exception("review setting round trip");
     var priorOps=new CityOperations();priorOps.Load(v5Ops,false);v5Ops.Done();
     if(priorOps.Price!=17 || !priorOps.Balance || priorOps.For(new(101)).FleetLimit!=0 ||
         !priorOps.For(new(101)).OwnPrice || priorOps.For(new(101)).Readings.Single()!=3)
@@ -133,6 +155,11 @@ namespace DemandBusLines.Planning{
     if(queue.Low)throw new Exception("stranded passengers");
     Console.WriteLine("PASS replacement must remain identical for twelve distinct checks, queues protect service");
     var calls=new Entity[]{new(1),new(2),new(3)};
+    queue.Recheck(6,0,10,0,100);
+    if(!queue.Low || queue.QueuePercent!=100)throw new Exception("player-defined queue allowance");
+    queue.Recheck(6,0,10,0,99);
+    if(queue.Low)throw new Exception("queue threshold");
+    Console.WriteLine("PASS player-defined peak and queue limits and save round trip");
     if(!CityOperations.Covers(calls,new Entity[]{new(3),new(1),new(4),new(2)})||
         CityOperations.Covers(calls,new Entity[]{new(3),new(2),new(1)})||
         CityOperations.Covers(calls,new Entity[]{new(1),new(4),new(3)}))throw new Exception("unsafe retirement");

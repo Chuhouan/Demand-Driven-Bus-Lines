@@ -28,7 +28,7 @@ namespace DemandBusLines.Planning
                 Reach = options.StopReachMeters > 0f ? options.StopReachMeters : block * math.max(0.5f, options.StopReachBlocks),
                 TransferSnap = options.TransferSnapMeters >= 0f ? options.TransferSnapMeters : block * math.max(0f, options.TransferSnapBlocks),
                 TransferWalk = options.TransferWalkMeters > 0f ? options.TransferWalkMeters : block * math.max(0.25f, options.TransferWalkBlocks),
-                DirectOnly = options.DirectOnly,
+                DirectOnly = true,
                 ChainBudget = 20f * block
             };
         }

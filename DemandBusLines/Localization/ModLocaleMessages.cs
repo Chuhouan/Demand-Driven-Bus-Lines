@@ -8,6 +8,15 @@ namespace DemandBusLines.Localization
         // Traditional Chinese, German, Russian, Korean, Japanese, Brazilian Portuguese.
         private static readonly Dictionary<string, string[]> Messages = new Dictionary<string, string[]>
         {
+            ["Select lines that add coverage without duplicating service."] = new[]
+            {
+                "路線重複或未增加涵蓋範圍，請重新選擇。",
+                "Wählen Sie Linien, die die Abdeckung verbessern, ohne bestehende Linien zu duplizieren.",
+                "Выберите линии, которые увеличивают охват без дублирования маршрутов.",
+                "기존 노선과 중복되지 않고 수요 충족률을 높이는 노선을 선택하세요.",
+                "重複を避け、カバー範囲が広がる路線を選んでください。",
+                "Selecione linhas que ampliem a cobertura sem duplicar o serviço.",
+            },
             ["Cleanup scope changed. Nothing removed. Review again."] = new[]
             {
                 "清理範圍已經變化，未刪除任何內容。請重新確認。",
@@ -38,11 +47,11 @@ namespace DemandBusLines.Localization
             ["Keep at least three distinct stops. A shuttle needs two distinct stops, with the fixed hub first."] = new[]
             {
                 "停靠順序無效。一般路線至少保留三個不同站點，轉運專線至少保留兩個不同站點，並以固定轉運站為首站。",
-                "Mindestens drei unterschiedliche Haltestellen beibehalten. Bei Zubringern reichen zwei, wenn der feste Verkehrsknoten zuerst kommt.",
-                "Оставьте не менее трёх разных остановок. Для линии к узлу достаточно двух, если фиксированная конечная стоит первой.",
-                "일반 노선은 서로 다른 정류장을 세 곳 이상 유지하세요. 거점 연결 노선은 첫 거점과 정류장을 합해 두 곳 이상 유지해야 합니다.",
-                "異なる停留所を 3 か所以上残してください。連絡路線は固定の交通拠点を最初に置き、合計 2 か所以上残してください。",
-                "Mantenha pelo menos três paradas distintas. Nas linhas de ligação, mantenha o terminal fixo no início e pelo menos duas paradas no total.",
+                "Mindestens drei verschiedene Haltestellen beibehalten. Bei Zubringern zu Verkehrsknoten reichen zwei verschiedene Haltestellen, sofern der feste Verkehrsknoten der erste Halt bleibt.",
+                "Недопустимый порядок остановок. Обычная линия должна иметь не менее трёх разных остановок. Для линии к транспортному узлу нужны не менее двух разных остановок, причём заданный узел должен быть первым.",
+                "정차 순서가 잘못되었습니다. 일반 노선은 서로 다른 정류장을 세 곳 이상 유지하세요. 거점 연결 노선은 서로 다른 정류장을 두 곳 이상 유지하고 지정한 거점을 첫 정류장에 배치해야 합니다.",
+                "停車順が無効です。一般路線では異なるバス停を3か所以上残してください。連絡路線では固定の交通拠点を最初に置き、異なるバス停を合計2か所以上残してください。",
+                "Mantenha pelo menos três pontos distintos. Nas linhas de ligação, mantenha o terminal fixo como primeira parada e pelo menos dois pontos distintos no total.",
             },
             ["Original stop order restored."] = new[]
             {
@@ -58,14 +67,14 @@ namespace DemandBusLines.Localization
                 "已更新站序，正在重新計算涵蓋。",
                 "Die Haltestellenfolge wurde aktualisiert. Die Abdeckung wird neu berechnet.",
                 "Порядок остановок изменён. Пересчитываем охват поездок.",
-                "정차 순서를 수정했습니다. 서비스 범위를 다시 계산합니다.",
+                "정차 순서를 수정했습니다. 수요 충족률을 다시 계산 중입니다.",
                 "停車順を更新しました。カバー率を再計算しています。",
                 "A ordem das paradas foi atualizada. Recalculando a cobertura.",
             },
             ["Routes, calls or protections changed. Existing service kept. Calculate a new preview."] = new[]
             {
                 "預覽後路線、站序或保護狀態有變。舊網保留，請重新計算。",
-                "Linien, Haltestellenfolge oder Schutzstatus haben sich geändert. Die bestehende Bedienung bleibt. Berechnen Sie die Vorschau erneut.",
+                "Linien, Haltestellenfolge oder Schutzstatus haben sich geändert. Die bestehenden Linien bleiben erhalten. Berechnen Sie die Vorschau erneut.",
                 "Изменились линии, порядок остановок или защита. Существующая сеть сохранена. Выполните расчёт заново.",
                 "노선, 정차 순서 또는 보호 상태가 변경되었습니다. 기존 노선을 유지합니다. 미리보기를 다시 계산하세요.",
                 "路線、停車順、または保護状態が変わりました。既存路線は維持されています。プレビューを再計算してください。",
@@ -105,25 +114,25 @@ namespace DemandBusLines.Localization
                 "Снимите ручное ограничение на число автобусов или дождитесь применения предыдущего изменения.",
                 "수동 설정을 해제하거나 이전 변경이 적용될 때까지 기다리세요.",
                 "手動の台数指定を解除するか、前回の変更が反映されるまで待ってください。",
-                "Remova o ajuste manual ou aguarde a alteração anterior.",
+                "Remova o ajuste manual da frota ou aguarde a alteração anterior entrar em vigor.",
             },
-            ["Check protection and dispatch settings."] = new[]
+            ["Not applied. Check protection and dispatch settings."] = new[]
             {
-                "請檢查路線保護與配車設定。",
-                "Prüfen Sie den Schutzstatus und die Fahrzeugzuteilung.",
+                "操作未生效。請檢查路線保護與配車設定。",
+                "Änderung nicht übernommen. Prüfen Sie den Schutzstatus und die Fahrzeugzuteilung.",
                 "Проверьте защиту линии и настройки назначения автобусов.",
-                "노선 보호 상태와 배차 설정을 확인하세요.",
+                "적용되지 않았습니다. 노선 보호 상태와 배차 설정을 확인하세요.",
                 "路線の保護と配車設定を確認してください。",
-                "Confira a proteção da linha e os ajustes de frota.",
+                "Alteração não aplicada. Confira a proteção da linha e os ajustes de frota.",
             },
             ["A stop is missing or the line is incomplete. Open Try changes and choose Find a replacement."] = new[]
             {
                 "停靠站遺失或路線不完整。請在「試改路線」中選擇「尋找替代站」。",
-                "Eine Haltestelle fehlt oder die Linie ist unvollständig. Wählen Sie unter „Änderungen testen“ die Suche nach einer Ersatzhaltestelle.",
-                "Не хватает остановки или линия неполная. Откройте пробные изменения и найдите остановку на замену.",
+                "Eine Haltestelle fehlt oder die Linie ist unvollständig. Wählen Sie unter „Änderungen testen“ die Option „Ersatzhaltestelle suchen“.",
+                "Не хватает остановки или линия неполная. Откройте «Попробовать изменить линию» и выберите «Найти замену остановке».",
                 "정류장이 누락되었거나 노선이 완성되지 않았습니다. 노선 변경 시험에서 대체 정류장 찾기를 선택하세요.",
                 "停留所がないか、路線が未完成です。「路線の変更を試す」から「代わりの停留所を探す」を選んでください。",
-                "Falta um ponto ou a linha está incompleta. Em Testar mudanças, escolha Buscar um ponto substituto.",
+                "Falta um ponto ou a linha está incompleta. Em “Testar mudanças”, escolha “Procurar ponto substituto”.",
             },
             ["Updated recommendations are ready for review."] = new[]
             {
@@ -156,8 +165,8 @@ namespace DemandBusLines.Localization
             {
                 "連續兩次檢測到同一缺口，正在追加 1 條路線。",
                 "Dieselbe Versorgungslücke wurde zweimal in Folge erkannt. Eine Linie wird hinzugefügt.",
-                "Пробел в обслуживании обнаружен дважды. Добавляется одна линия.",
-                "같은 서비스 공백이 두 번 확인되어 노선 하나를 추가합니다.",
+                "Один и тот же пробел в охвате обнаружен два раза подряд. Добавляется одна линия.",
+                "같은 수요 미충족 구간을 두 번 연속 확인하여 노선 하나를 추가 중입니다.",
                 "同じ未対応の需要を 2 回続けて検出したため、路線を 1 本追加します。",
                 "A mesma lacuna foi detectada duas vezes. Adicionando uma linha.",
             },
@@ -175,7 +184,7 @@ namespace DemandBusLines.Localization
                 "本輪沒有找到可增加涵蓋的路線。",
                 "In diesem Durchlauf wurde keine Linie mit zusätzlicher Abdeckung gefunden.",
                 "В этот раз не найдено линий, которые увеличили бы охват поездок.",
-                "이번 점검에서 서비스 범위를 넓힐 노선을 찾지 못했습니다.",
+                "이번 점검에서 수요 충족률을 높일 노선을 찾지 못했습니다.",
                 "今回は、対応できる移動を増やす路線が見つかりませんでした。",
                 "Nenhuma linha com cobertura adicional foi encontrada neste ciclo.",
             },
@@ -215,14 +224,14 @@ namespace DemandBusLines.Localization
                 "路線を更新中です。少し待ってからやり直してください。",
                 "A linha está sendo atualizada. Tente novamente em instantes.",
             },
-            ["Finish this line's trial before editing service."] = new[]
+            ["Decide whether to keep the trial lines or restore the original lines before changing service."] = new[]
             {
                 "請先決定這條試營運路線的去留，再變更配車或票價。",
-                "Entscheiden Sie zuerst über den Probebetrieb dieser Linie, bevor Sie Buszahl oder Fahrpreis ändern.",
+                "Entscheiden Sie zuerst, ob die Testlinien beibehalten oder die bisherigen Linien wiederhergestellt werden sollen. Ändern Sie erst dann Buszahl oder Fahrpreis.",
                 "Завершите пробную эксплуатацию линии перед изменением её работы.",
-                "배차나 운임을 바꾸기 전에 이 노선의 시험 운행을 마치세요.",
-                "車両数や運賃を変更する前に、この路線の試験運行を採用するか決めてください。",
-                "Conclua o teste da linha antes de editar a operação.",
+                "배차나 운임을 변경하기 전에 시험 운행 노선을 유지할지, 기존 노선을 복원할지 결정하세요.",
+                "車両数や運賃の設定を変更する前に、試験路線を採用するか元の路線を復元するか決めてください。",
+                "Decida se mantém as linhas em teste ou restaura as anteriores antes de editar a operação.",
             },
             ["Remove protection before scheduling this line."] = new[]
             {
@@ -240,14 +249,14 @@ namespace DemandBusLines.Localization
                 "Ожидание, когда предыдущие изменения вступят в силу.",
                 "이전 변경이 적용되기를 기다리고 있습니다.",
                 "前回の変更がゲームに反映されるのを待っています。",
-                "Esperando a mudança anterior fazer efeito.",
+                "Aguardando o jogo confirmar a alteração anterior.",
             },
             ["Another vehicle policy is active. Clear it first."] = new[]
             {
                 "其他配車策略正在管理本線。請先解除該設定。",
                 "Für diese Linie gilt bereits eine andere Fahrzeugvorgabe. Deaktivieren Sie sie zuerst.",
                 "На этой линии уже действует другой режим распределения автобусов. Сначала отключите его.",
-                "다른 차량 설정이 적용 중입니다. 먼저 해제하세요.",
+                "다른 배차 정책이 적용 중입니다. 먼저 해제하세요.",
                 "この路線には別の配車設定が適用されています。先に解除してください。",
                 "Há outra política de frota ativa. Desative-a primeiro.",
             },
@@ -327,10 +336,10 @@ namespace DemandBusLines.Localization
             {
                 "設定尚未修改。請先完成目前的作業。",
                 "Beenden Sie die aktuelle Aufgabe, bevor Sie diese Einstellung ändern.",
-                "Завершите текущую задачу, прежде чем менять эту настройку.",
+                "Настройка не изменена. Сначала завершите текущую задачу.",
                 "현재 작업을 마친 뒤 이 설정을 바꾸세요.",
                 "この設定を変更する前に、現在の操作を完了してください。",
-                "Termine a tarefa atual antes de mudar essa configuração.",
+                "Configuração não alterada. Conclua a tarefa atual antes de alterá-la.",
             },
             ["Line unavailable. Select it again."] = new[]
             {
@@ -346,7 +355,7 @@ namespace DemandBusLines.Localization
                 "現有路線數量已變化，請重算。",
                 "Die Anzahl bestehender Linien hat sich geändert. Berechnen Sie die Vorschau neu.",
                 "Число действующих линий изменилось. Рассчитайте новый вариант.",
-                "기존 노선 수가 달라졌습니다. 다시 미리 보세요.",
+                "기존 노선 수가 달라졌습니다. 미리보기를 다시 계산하세요.",
                 "既存の路線数が変わりました。プレビューを作り直してください。",
                 "A quantidade de linhas existentes mudou. Gere outra prévia.",
             },
@@ -364,18 +373,18 @@ namespace DemandBusLines.Localization
                 "已請求重算第 {0} 段及相鄰連線，保留原站序。",
                 "Die Streckenberechnung für Abschnitt {0} und angrenzende Verbindungen wurde angefordert. Die Haltestellenfolge bleibt gleich.",
                 "Запрошен пересчёт пути на участке {0} и прилегающих участках. Порядок остановок сохранён.",
-                "{0}번째 구간과 인접 연결의 경로를 다시 계산하도록 요청했습니다. 정류장은 그대로 유지됩니다.",
+                "{0}번째 구간 및 인접 연결의 경로를 다시 계산하도록 요청했습니다. 기존 정차 순서는 유지됩니다.",
                 "区間 {0} と隣接区間の経路の再計算をゲームに依頼しました。停車順は変わりません。",
-                "Foi solicitado o recálculo do trecho {0} e das conexões próximas. As paradas foram mantidas.",
+                "Foi solicitado o recálculo dos trajetos do trecho {0} e das conexões próximas. A ordem original dos pontos foi mantida.",
             },
             ["Requested a refresh of passenger paths. Stops unchanged."] = new[]
             {
                 "已請求重新整理乘客尋路連線，站序未變。",
                 "Die Neuberechnung der Fahrgastwege wurde angefordert. Die Haltestellenfolge bleibt gleich.",
                 "Запрошен пересчёт путей пассажиров. Остановки не изменены.",
-                "승객 이동 경로를 다시 계산하도록 요청했습니다. 정류장은 그대로 유지됩니다.",
+                "승객 이동 경로를 다시 계산하도록 요청했습니다. 정차 순서는 그대로 유지됩니다.",
                 "乗客の経路の再計算をゲームに依頼しました。停車順は変わりません。",
-                "Foi solicitado o recálculo dos trajetos dos passageiros. As paradas foram mantidas.",
+                "Foi solicitado o recálculo dos trajetos dos passageiros. A ordem dos pontos foi mantida.",
             },
             ["Routing still in progress."] = new[]
             {
@@ -385,42 +394,6 @@ namespace DemandBusLines.Localization
                 "운행 경로를 계산 중입니다.",
                 "ゲームが走行経路を計算中です。少し待ってから確認してください。",
                 "O jogo ainda está calculando o trajeto.",
-            },
-            ["Long trunk"] = new[]
-            {
-                "長距幹線",
-                "Lange Hauptlinie",
-                "Дальняя магистральная линия",
-                "장거리 간선",
-                "長距離幹線",
-                "Troncal de longa distância",
-            },
-            ["Express"] = new[]
-            {
-                "快線",
-                "Expresslinie",
-                "Экспресс",
-                "급행",
-                "急行",
-                "Expresso",
-            },
-            ["Feeder"] = new[]
-            {
-                "支線",
-                "Zubringerlinie",
-                "Подвозящая линия",
-                "지선",
-                "支線",
-                "Alimentadora",
-            },
-            ["{0} shuttle"] = new[]
-            {
-                "{0} 接駁專線",
-                "Zubringer {0}",
-                "Автобус к узлу «{0}»",
-                "{0} 연결 노선",
-                "{0} 連絡路線",
-                "Linha de ligação: {0}",
             },
             ["Replacement confirmed. Kept {0} edited or protected lines."] = new[]
             {

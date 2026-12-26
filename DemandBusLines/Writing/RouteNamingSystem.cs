@@ -10,7 +10,7 @@ namespace DemandBusLines.Writing
 {
     public sealed class RouteNamingSystem : GameSystemBase
     {
-        private readonly Queue<(Entity Route, string Name)> _pending = new Queue<(Entity, string)>();
+        private readonly Queue<(Entity Route, string Name, bool Report)> _pending = new Queue<(Entity, string, bool)>();
         private NameSystem _names;
 
         protected override void OnCreate()
@@ -25,7 +25,7 @@ namespace DemandBusLines.Writing
             _pending.Clear();
         }
 
-        public void Enqueue(Entity route, string name) => _pending.Enqueue((route, name));
+        public void Enqueue(Entity route, string name, bool report = false) => _pending.Enqueue((route, name, report));
 
         internal string CustomName(Entity route) =>
             _names.TryGetCustomName(route, out string name) ? name : null;
@@ -46,6 +46,7 @@ namespace DemandBusLines.Writing
                     {
                         ModEntry.Planner?.ObserveGeneratedName(item.Route, existing,
                             !string.Equals(existing, item.Name, StringComparison.Ordinal));
+                        if (item.Report) LogCreatedName(item.Route, item.Name, existing);
                         continue;
                     }
                     try
@@ -63,9 +64,16 @@ namespace DemandBusLines.Writing
                         string actual = CustomName(item.Route);
                         ModEntry.Planner?.ObserveGeneratedName(item.Route, actual,
                             actual != null && !string.Equals(actual, item.Name, StringComparison.Ordinal));
+                        if (item.Report) LogCreatedName(item.Route, item.Name, actual);
                     }
                 }
             }
+        }
+        private static void LogCreatedName(Entity route, string wanted, string actual)
+        {
+            string result = string.Equals(wanted, actual, StringComparison.Ordinal) ? "applied" :
+                actual == null ? "unavailable" : "existingNameKept";
+            ModEntry.Log.Info($"New route naming: entity={route}, mode=mainRoads, proposed={wanted}, stored={actual}, result={result}.");
         }
     }
 }

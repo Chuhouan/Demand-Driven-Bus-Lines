@@ -19,12 +19,10 @@ namespace DemandBusLines.Planning
             if(_building!=null){BuildTrial(now);return true;}
             if(_trialKind!=0 && PendingSwap)
             {
-                if(_manualReview || (!_pausedByPlayer && !_maintenanceSuspended && unchecked(now-_lastReview)>=1024))
+                if(!_pausedByPlayer && !_maintenanceSuspended && unchecked(now-_lastReview)>=1024)
                 {
                     _lastReview=now;
-                    bool manual=_manualReview;
-                    _manualReview=false;
-                    ReviewTrial(manual);
+                    ReviewTrial(false);
                 }
                 return true;
             }
@@ -49,7 +47,8 @@ namespace DemandBusLines.Planning
                     var p=_offer;_offer=null;
                     var check=Suggest(p.Old[0],p.Kind,false);
                     if(check==null || !MatchRepairChoice(p,check) || !check.Old.SequenceEqual(p.Old) || p.Fare!=check.Fare ||
-                        p.Next.Length!=check.Next.Length || p.Next.Where((s,i)=>!s.SequenceEqual(check.Next[i])).Any())
+                        p.Next.Length!=check.Next.Length || p.Next.Where((s,i)=>!s.SequenceEqual(check.Next[i])).Any() ||
+                        !SameVehicleModels(p.VehicleModels, check.VehicleModels))
                     { _evolutionMessage="outdated";return true; }
                     BeginTrial(check,now);
                 }
@@ -79,8 +78,18 @@ namespace DemandBusLines.Planning
             return false;
         }
 
+        private static bool SameVehicleModels(Entity[] first, Entity[] second) =>
+            first == null ? second == null : second != null && first.SequenceEqual(second);
+
         private void BeginTrial(Change p,uint frame)
         {
+            if (!TrialVehicleModelsAvailable(p.VehicleModels))
+            {
+                _evolutionMessage = "trialModelsUnavailable";
+                RecordActivity(_evolutionMessage);
+                foreach (Entity line in p.Old) _controls[line].TrialCooldown = 32;
+                return;
+            }
             if(_backgroundPreview)ResetPreview();
             _abortTrial=false;_building=p;p.Started=frame;
             _evolutionMessage="checkingNew";
@@ -119,7 +128,8 @@ namespace DemandBusLines.Planning
         {
             var p=_building;
             if(_abortTrial || (p.Automatic && (!AutoKind(p.Kind) || _pausedByPlayer || _maintenanceSuspended)) ||
-               p.Old.Any(e=>!CanChange(e,p.Kind,false) || FareFor(e)!=p.Fare || _controls[e].FleetMode!=p.Option))
+               p.Old.Any(e=>!CanChange(e,p.Kind,false) || FareFor(e)!=p.Fare || _controls[e].FleetMode!=p.Option) ||
+               !SameVehicleModels(p.VehicleModels, GetSharedRouteVehicleModels(p.Old)))
             {CancelTrialBuild();return;}
             if(unchecked(now-p.Started)>8192){RejectCandidate(now);return;}
             if(!TryPlaceRepair(p,now))return;
@@ -141,7 +151,7 @@ namespace DemandBusLines.Planning
                 var plan=p.Plans[i];
                 bool night=DemandSampler.IsNight(_time.normalizedTime);
                 var draft=_writer.Emit(calls,LineColor(plan,p.Old[0].Index+i+1),(ushort)p.Fare,plan,night,
-                    repairingShuttle:p.Kind==R.Repair && _controls[p.Old[0]].Calls.Length==2);
+                    repairingShuttle:p.Kind==R.Repair && _controls[p.Old[0]].Calls.Length==2, vehicleModels:p.VehicleModels);
                 if(draft==Entity.Null){RejectCandidate(now);return;}
                 p.Drafts.Add(draft);
                 _savedDrafts.Add(draft);
@@ -186,6 +196,7 @@ namespace DemandBusLines.Planning
             _building=null;
             if(p.PlacementStarted)_repairWriter.FinishRepair(null);
             ClearTrial();
+            _trialReviewCount=0;
             _activeTrialId=++_changeToken; _trialKind=p.Kind;_trialFare=p.Fare;
             _trialManual=!p.Automatic;
             _trialOldCount=p.Old.Length;_trialNewCount=p.Next.Length;
@@ -210,9 +221,11 @@ namespace DemandBusLines.Planning
                 string oldName=_names.CustomName(p.Old[0]);
                 if(!string.IsNullOrEmpty(oldName))_names.Enqueue(p.Drafts[0],oldName);
             }
-            if(p.PlacementReady)RecordActivity("repairBuilt",BusNo(p.Drafts[0]));
+            if(p.PlacementReady)RecordActivity("repairBuilt",BusNo(p.Drafts[0]),p.Drafts[0]);
             _evolutionMessage=p.PlacementReady?"repairBuilt":"trialStarted";
-            RecordActivity("trialStarted",BusNo(p.Drafts[0]));
+            RecordActivity("trialStarted",BusNo(p.Drafts[0]),p.Drafts[0]);
+            ModEntry.Log.Info($"Service trial started: original lines {string.Join(", ", p.Old.Select(BusNo))}, " +
+                $"trial lines {string.Join(", ", p.Drafts.Select(BusNo))}, type {p.Kind}, automatic={p.Automatic}.");
             RestoreActiveFleetTarget();
             Status=PlannerStatus.ExistingNetwork;
         }
@@ -259,12 +272,14 @@ namespace DemandBusLines.Planning
             if(!manual){_trialAge++;_trialBad=bad?_trialBad+1:0;}
             int result=bad?(_trialBad>=4?-1:0):R.Verdict(_beforeTrial,_afterTrial,_trialKind==R.Repair);
             _evolutionMessage=bad&&result==0?"checkingFault":result>0?"suggestKeep":result<0?"suggestUndo":
-                _afterTrial.Samples<R.Window?"collecting":"uncertain";
+                _afterTrial.Samples<R.Window?"collecting":
+                _trialKind!=R.Repair && _beforeTrial.Samples<R.Window?"shortTrialBaseline":"uncertain";
             if(!R.CanDecide(result,manual,_autoJudge,AutoKind(_trialKind) || _trialDelegated,_trialManual,
                 PanelOpen,_pausedByPlayer || _maintenanceSuspended,_trialHold))return;
             if(result<0 && !R.CanRestore(_trialKind,_swapOld.Keys.All(e=>Fault(e,out _,out bool pending)==0 && !pending)))
             { _evolutionMessage="unsafeUndo";_trialHold=true;return; }
             ResolveSwap(result>0);
+            if(PendingSwap)return;
             _lastEvolution=_clock.frameIndex;
             _evolutionMessage=result>0?"keptTrial":"undoneTrial";
             RecordActivity(_evolutionMessage);

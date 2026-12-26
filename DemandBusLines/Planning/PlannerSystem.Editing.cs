@@ -19,7 +19,20 @@ namespace DemandBusLines.Planning
         private readonly Dictionary<int, PlannedLine> _originalPlans = new Dictionary<int, PlannedLine>();
         private int[] _editOrder;
         private int _editId;
-        internal string Notice { get; private set; } = "";
+        private string _notice = "";
+        internal string NoticeKey { get; private set; }
+        internal string Notice
+        {
+            get => _notice;
+            private set { _notice = value; NoticeKey = null; }
+        }
+
+        internal void NotifyAction(string key)
+        {
+            Notice = "";
+            NoticeKey = key;
+            ModEntry.Log.Info($"Blocked planner action: {key}.");
+        }
         private bool _panelOpen;
         internal bool PanelOpen
         {
@@ -27,8 +40,8 @@ namespace DemandBusLines.Planning
             set
             {
                 _panelOpen = value;
-                // Claim immediately, even while an asynchronous selection is still evaluating.
-                if (!value || !_backgroundPreview || _applyPreview) return;
+                // Keep recommendations private to additions when opening the panel.
+                if (!value || !_backgroundPreview || _applyPreview || !_automaticPlan) return;
                 if (_automaticPlan && _stage == Stage.PreviewCommit)
                 {
                     _manualPreviewIds = null;
@@ -36,7 +49,7 @@ namespace DemandBusLines.Planning
                     StopSizing();
                     FinishPreview(PlannerStatus.PreviewReady);
                 }
-                _automaticPlan = _backgroundPreview = false;
+                _automaticPlan = false;
                 _lastCorridor = default;
                 _autoCandidates.Clear();
                 _autoTrial = -1;

@@ -34,7 +34,7 @@ namespace DemandBusLines.Planning
             _serviceRequests.Remove(route);
             ConfirmPrice(route,request,result);
             _serviceResult[route] = result;
-            RecordActivity(result,EntityManager.TryGetComponent(route,out RouteNumber number) ? number.m_Number : 0);
+            RecordActivity(result,EntityManager.TryGetComponent(route,out RouteNumber number) ? number.m_Number : 0, route);
         }
 
         private void ReviewServiceRequests()
@@ -83,7 +83,7 @@ namespace DemandBusLines.Planning
         private struct ServiceReadout
         {
             public int fare, charged, fareMax, fareMin, count, min, max;
-            public bool hasFarePolicy, hasFleetPolicy, canPrice, canCount;
+            public bool hasFarePolicy, hasFleetPolicy, otherFleet, canPrice, canCount;
             internal float cycle, interval;
         }
 
@@ -118,6 +118,9 @@ namespace DemandBusLines.Planning
                     if ((policy.m_Flags & PolicyFlags.Active) == 0) continue;
                     if (policy.m_Policy == _farePolicy) result.hasFarePolicy = true;
                     if (policy.m_Policy == _fleetPolicy) result.hasFleetPolicy = true;
+                    else if (EntityManager.TryGetBuffer(policy.m_Policy, true, out DynamicBuffer<RouteModifierData> rules))
+                        foreach (var rule in rules)
+                            if (rule.m_Type == RouteModifierType.VehicleInterval) result.otherFleet = true;
                 }
                 if (_farePolicy != Entity.Null && EntityManager.TryGetComponent(_farePolicy, out PolicySliderData slider))
                 {
@@ -174,7 +177,7 @@ namespace DemandBusLines.Planning
             }
             if (_swapNew.Contains(e))
             {
-                Notify("请先决定是否保留这条试运行线路。", "Finish this line's trial before editing service.");
+                Notify("请先决定是否保留这条试运行线路。", "Decide whether to keep the trial lines or restore the original lines before changing service.");
                 return;
             }
             if (schedule && owned && IsProtectedRoute(e))
@@ -188,6 +191,25 @@ namespace DemandBusLines.Planning
             {
                 Notify("上次修改还在等待游戏确认。","Waiting for the previous change to take effect.");
                 return;
+            }
+            if (action == "autoService")
+            {
+                if (!owned || IsProtectedRoute(e) || read.otherFleet || !_controls.TryGetValue(e, out var settings) ||
+                    (read.hasFleetPolicy && policies == null))
+                {
+                    NotifyAction("restoreDispatchBlocked");
+                    return;
+                }
+                // Keep the original per-line day/night or adaptive selection whenever possible.
+                if (settings.FleetMode == ManualFleet || (settings.FleetMode < 0 && _cityFleetMode == ManualFleet))
+                    settings.FleetMode = _cityFleetMode == ManualFleet ? AdaptiveFleet : -1;
+                if (!read.hasFleetPolicy)
+                {
+                    RestoreActiveFleetTarget();
+                    _serviceResult[e] = "fleetReleased";
+                    return;
+                }
+                action = "releaseCount";
             }
             if (action == "count" && !read.hasFleetPolicy &&
                 Evaluation.RidershipMonitor.HasManualVehicleCount(e,GetBufferLookup<Policy>(true),GetBufferLookup<RouteModifierData>(true)))
@@ -242,7 +264,7 @@ namespace DemandBusLines.Planning
                 value >= 1 && night >= 1 && value <= ServiceProfile.MaxVehiclesPerLine && night <= ServiceProfile.MaxVehiclesPerLine &&
                 !Evaluation.RidershipMonitor.HasManualVehicleCount(e,GetBufferLookup<Policy>(true),GetBufferLookup<RouteModifierData>(true)))
             {
-                _servicePlans[e] = ServiceProfile.Encode(new PlannedLine { DayBuses=value, NightBuses=night });
+                _servicePlans[e] = (_servicePlans[e] & ServiceProfile.CapacityHold) | ServiceProfile.Encode(new PlannedLine { DayBuses=value, NightBuses=night });
                 _serviceResult.Remove(e);
                 control.FleetMode = action == "plan" ? BaselineFleet : AdaptiveFleet;
                 RestoreActiveFleetTarget();

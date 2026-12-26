@@ -45,6 +45,7 @@ namespace DemandBusLines
                 Options.UnregisterInOptionsUI();
                 Options = null;
             }
+            UI.ModelArtwork.ClearHosts();
             Planner = null;
         }
     }

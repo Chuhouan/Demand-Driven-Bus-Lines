@@ -1,0 +1,122 @@
+namespace Game.Vehicles
+{
+    record struct LayoutElement(Entity m_Vehicle);
+    record struct Passenger(Entity m_Passenger);
+    class PublicTransport {}
+}
+namespace Game.Creatures { record struct Resident(Entity m_Citizen); }
+namespace Game.Citizens { class Citizen {} }
+
+class LiveBusHarness
+{
+    enum Allocator { Temp }
+    record struct RouteVehicle(Entity m_Vehicle);
+    record struct RouteNumber(int m_Number);
+    private static class ModEntry
+    {
+        public static class Log
+        {
+            public static readonly List<string> Messages = new();
+            public static void Info(string text) => Messages.Add(text);
+        }
+    }
+    sealed class DynamicBuffer<T> : List<T> { public int Length => Count; }
+    internal sealed class NativeHashSet<T> : HashSet<T> {}
+    sealed class FleetRoutes : List<Entity>, IDisposable
+    {
+        internal FleetRoutes ToEntityArray(Allocator allocator) => this;
+        public void Dispose() {}
+    }
+
+    sealed class EntityStore
+    {
+        public readonly Dictionary<Entity, object> Components = new();
+        public readonly Dictionary<Entity, object> Buffers = new();
+        public readonly HashSet<Entity> Deleted = new();
+        public bool Exists(Entity entity) => Components.ContainsKey(entity) || Buffers.ContainsKey(entity) || Deleted.Contains(entity);
+        public bool HasComponent<T>(Entity entity) =>
+            typeof(T)==typeof(Game.Common.Deleted) ? Deleted.Contains(entity) :
+            Components.TryGetValue(entity,out var value) && value is T;
+
+        public bool TryGetComponent<T>(Entity entity, out T component)
+        {
+            if (Components.TryGetValue(entity,out var value) && value is T match)
+            {
+                component=match;
+                return true;
+            }
+            component=default;
+            return false;
+        }
+        public bool TryGetBuffer<T>(Entity entity,bool readOnly,out DynamicBuffer<T> buffer)
+        {
+            buffer=GetBuffer<T>(entity,readOnly);
+            return buffer!=null;
+        }
+        public DynamicBuffer<T> GetBuffer<T>(Entity entity,bool readOnly) =>
+            Buffers.TryGetValue(entity,out var value) ? value as DynamicBuffer<T> : null;
+    }
+
+    private readonly EntityStore EntityManager=new();
+    private readonly FleetRoutes _busFleetQuery=new();
+    private bool IsServiceBus(Entity entity)=>entity.Id==1;
+
+    internal static void Run()
+    {
+        var fixture=new LiveBusHarness();
+        var store=fixture.EntityManager;
+        Entity busRoute=new(1), tramRoute=new(2), bus=new(3), trailer=new(4), articulated=new(5), tram=new(6);
+        Entity a=new(7), b=new(8), c=new(9), aAgent=new(10), cAgent=new(11), deletedAgent=new(12);
+        fixture._busFleetQuery.AddRange(new[]{busRoute,tramRoute});
+        store.Components.Add(a,new Game.Citizens.Citizen());
+        store.Components.Add(b,new Game.Citizens.Citizen());
+        store.Components.Add(c,new Game.Citizens.Citizen());
+        store.Components.Add(aAgent,new Game.Creatures.Resident(a));
+        store.Components.Add(cAgent,new Game.Creatures.Resident(c));
+        store.Deleted.Add(deletedAgent);
+        store.Buffers.Add(busRoute,new DynamicBuffer<RouteVehicle>{new(bus),new(articulated),new(bus)});
+        store.Buffers.Add(tramRoute,new DynamicBuffer<RouteVehicle>{new(tram)});
+        store.Buffers.Add(articulated,new DynamicBuffer<Game.Vehicles.LayoutElement>{new(bus),new(trailer)});
+        store.Buffers.Add(bus,new DynamicBuffer<Game.Vehicles.Passenger>{new(aAgent),new(deletedAgent)});
+        store.Buffers.Add(trailer,new DynamicBuffer<Game.Vehicles.Passenger>{new(a),new(b)});
+        store.Buffers.Add(tram,new DynamicBuffer<Game.Vehicles.Passenger>{new(cAgent)});
+        var people=new NativeHashSet<Entity>();
+        var vehicles=new NativeHashSet<Entity>();
+        var issues=new List<BusPassengerIssue>();
+        if (!fixture.ReadBusPassengers(people,vehicles,issues,out int missing,out int unknown) || !people.SetEquals(new[]{a,b}) ||
+            !vehicles.SetEquals(new[]{bus,trailer,articulated}) || missing!=0 || unknown!=0)
+            throw new Exception("Passenger sampling lost an actual bus rider, double-counted a rider or counted a tram passenger");
+        if (issues.Count!=1 || issues[0].Kind!=BusPassengerIssueKind.PassengerEntityUnavailable || issues[0].Passenger!=deletedAgent)
+            throw new Exception("Stale passenger entity was not reported separately from completeness");
+
+        Entity unresolvedAgent=new(13), unresolvedCitizen=new(14);
+        store.Components.Add(busRoute,new RouteNumber(27));
+        store.Components.Add(unresolvedAgent,new Game.Creatures.Resident(unresolvedCitizen));
+        store.Components.Add(unresolvedCitizen,new object());
+        store.GetBuffer<Game.Vehicles.Passenger>(bus,true).Add(new(unresolvedAgent));
+        store.Components.Add(trailer,new object());
+        store.Buffers.Remove(trailer);
+        vehicles.Clear();
+        people.Clear();
+        issues.Clear();
+        if (fixture.ReadBusPassengers(people,vehicles,issues,out missing,out unknown) ||
+            missing!=1 || unknown!=1 || !people.SetEquals(new[]{a}))
+            throw new Exception("Missing sources hid a known rider or were reported as complete data");
+        fixture.LogBusPassengerIssues(450,issues);
+        var expected=new[]{
+            "frame=450 routeNumber=27 route=1:1 assignedVehicle=5:1 checkedVehicle=4:1 layoutSlot=2 issue=MissingPassengerBuffer publicTransportComponent=False",
+            "frame=450 routeNumber=27 route=1:1 assignedVehicle=3:1 checkedVehicle=3:1 layoutSlot=direct issue=MissingCitizenComponent entry=3 passenger=13:1 passengerState=present citizenCandidate=14:1 citizenState=present ignored=False",
+            "frame=450 routeNumber=27 route=1:1 assignedVehicle=3:1 checkedVehicle=3:1 layoutSlot=direct issue=PassengerEntityUnavailable entry=2 passenger=12:1 passengerState=deleted citizenCandidate=0:0 citizenState=notChecked ignored=True"
+        };
+        if (!expected.All(message=>ModEntry.Log.Messages.Contains("Live travel detail: "+message)))
+            throw new Exception("Live travel failure log omitted the exact route, vehicle, passenger entry or failure cause");
+
+        store.Buffers[trailer]=new DynamicBuffer<Game.Vehicles.Passenger>();
+        store.Buffers[bus]=new DynamicBuffer<Game.Vehicles.Passenger>();
+        people.Clear();
+        vehicles.Clear();
+        issues.Clear();
+        if (!fixture.ReadBusPassengers(people,vehicles,issues,out missing,out unknown) || people.Count!=0 || issues.Count!=0)
+            throw new Exception("Empty but valid passenger lists must report exactly zero");
+        Console.WriteLine("PASS live bus passenger buffers, deduplication, true zero and exact diagnostics for missing lists, unmatched identities and ignored stale entries");
+    }

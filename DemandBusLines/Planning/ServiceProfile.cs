@@ -9,6 +9,10 @@ namespace DemandBusLines.Planning
         private const uint Present = 1u << 27;
         private const uint CountMask = 511u;
         internal const int MaxVehiclesPerLine = (int)CountMask;
+        // Bit 26 is outside both nine-bit target fields. Store it in the mod's
+        // save index only, so a manually disabled route never becomes ours to wake.
+        internal const uint CapacityHold = 1u << 26;
+        internal const uint StoredMask = ProfileMask | CapacityHold;
         private const int DayShift = 8;
         private const int NightShift = 17;
         internal const uint ProfileMask = Present | (CountMask << DayShift) | (CountMask << NightShift);

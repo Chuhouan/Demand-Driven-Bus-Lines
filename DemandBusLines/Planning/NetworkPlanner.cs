@@ -59,12 +59,16 @@ namespace DemandBusLines.Planning
         public NativeArray<PlannedLine> Lines => _lines.AsArray();
         public NativeArray<RoadsideStop> Stops => _stops.AsArray();
 
-        public void Build(RoadGraph graph, CorridorMap corridors, PlannerOptions options, NetworkScale scale, StopRegistry registry, PathSearch search, HashSet<int> hubs)
+        internal void ClearRoutes()
         {
             _stops.Clear();
             _lines.Clear();
             _triedDemandPairs.Clear();
+        }
 
+        public void Build(RoadGraph graph, CorridorMap corridors, PlannerOptions options, NetworkScale scale, StopRegistry registry, PathSearch search, HashSet<int> hubs)
+        {
+            ClearRoutes();
             if (_used.Length != graph.LinkCount)
             {
                 _used.Dispose();

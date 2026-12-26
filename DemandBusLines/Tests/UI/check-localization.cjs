@@ -12,6 +12,7 @@ const { locales, rows } = catalog(directory);
 const glossary = read("glossary.json");
 const policy = read("policy.json");
 const risk = read("risk-review.json");
+const semantic = read("semantic-regressions.json");
 const errors = [];
 const fingerprints = new Map();
 const norm = value => value.normalize("NFC");
@@ -44,6 +45,7 @@ for (const row of rows) {
     const identity = group+":"+key;
     expect(!fingerprints.has(identity),"Duplicate catalog ID "+identity);
     fingerprints.set(identity,crypto.createHash("sha256").update(JSON.stringify(values.map(v=>typeof v==="string"?norm(v):v))).digest("hex"));
+    expect(group !== "copyFallback", identity+" is a development draft, translate it before release");
     expect(values.length===locales.length,identity+" locale count");
     for (const [index,code] of locales.entries()) {
         const label=identity+":"+code;
@@ -57,6 +59,8 @@ for (const row of rows) {
             if (new RegExp(pattern,"iu").test(value)) errors.push(label+" matches rejected term: "+pattern);
         }
         const bare = value.replace(placeholders,"");
+        expect(!/(?:\p{Script=Cyrillic}\p{Script=Latin}|\p{Script=Latin}\p{Script=Cyrillic})/u.test(bare),
+            label+" mixes Latin and Cyrillic within a word");
         for (const pattern of policy.unexplainedLatin[code] ?? []) {
             if (new RegExp(pattern,"iu").test(bare)) errors.push(label+" contains unlocalized copy: "+pattern);
         }
@@ -71,6 +75,21 @@ for (const e of policy.sameAsEnglish) {
     expect(locales.includes(e.locale)&&e.locale!=="en-US"&&Boolean(e.reason.trim()),"Invalid English reuse exception");
     expect(foundIdentical.has([e.locale,e.group,e.key].join(":")),"Stale English reuse exception: "+e.key);
 }
+// Lock a small, explicitly reviewed set of previously incorrect translations.
+// These checks prevent known regressions; they are NOT a general semantic validator.
+const semanticIds = new Set();
+const catalogById = new Map(rows.map(row => [row.group+":"+row.key, row]));
+for (const entry of semantic.cases) {
+    const identity = entry.group+":"+entry.key;
+    const label = identity+":"+entry.locale;
+    const row = catalogById.get(identity);
+    const localeIndex = locales.indexOf(entry.locale);
+    expect(!semanticIds.has(label), "Duplicate semantic regression case: "+label);
+    semanticIds.add(label);
+    expect(row && localeIndex>=0 && entry.expected!==entry.previous && Boolean(entry.reason), "Invalid semantic regression case: "+label);
+    if (row && localeIndex>=0) expect(row.values[localeIndex]===entry.expected, "Known semantic regression: "+label);
+}
+expect(semanticIds.size>0, "Missing semantic regression cases");
 const riskIds = new Set();
 for (const [area, keys] of Object.entries(risk.areas)) {
     expect(keys.length>0,"No review entries for "+area);
@@ -96,7 +115,7 @@ if (options.includes("--catalog-json")) {
 } else {
     const counts = Object.fromEntries(["copy","statusCopy","settings","messages"]
         .map(group=>[group,rows.filter(row=>row.group===group).length]));
-    console.log("PASS LQA: "+rows.length+" keys, "+(rows.length*8)+" non-empty translations, "+riskIds.size+" high-risk records");
-    console.log("PASS key coverage, locale IDs, uniqueness, placeholders, rejected terms and documented English matches");
+    console.log("PASS LQA: "+rows.length+" keys, "+rows.reduce((total,row)=>total+row.values.length,0)+" non-empty translations, "+riskIds.size+" high-risk records");
+    console.log("PASS key coverage, locale IDs, uniqueness, placeholders, rejected terms, documented English matches and "+semanticIds.size+" known semantic regression cases");
     console.log(counts);
 }

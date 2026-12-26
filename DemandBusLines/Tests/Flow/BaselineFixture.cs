@@ -38,15 +38,16 @@ internal static class BaselineFixture
         {
             foreach (var _ in NetworkDesign.PrepareBaseline(baseline, graph, search, trips, scale, 1.7f)) { }
         }
-        NetworkDesign.SelectionImpact Evaluate(bool replace, params int[] picked)
+        NetworkDesign.SelectionImpact EvaluateSelection(bool replace, int[] picked, Action<int> forecast = null)
         {
             var result = new NetworkDesign.SelectionImpact();
             foreach (var _ in NetworkDesign.SizeSelection(graph, search, trips, lines, sites, picked, lengths,
-                scale, 1.7f, 100f, 5f, true, standalone, 50f, 175, 10f, baseline, replace, result)) { }
+                scale, 1.7f, 100f, 5f, true, standalone, 50f, 175, 10f, baseline, replace, result, forecast)) { }
             if (result.Before + result.Gained - result.Lost != result.After)
                 throw new Exception("Appended and lost trips do not reconcile.");
             return result;
         }
+        NetworkDesign.SelectionImpact Evaluate(bool replace, params int[] picked) => EvaluateSelection(replace, picked);
         void Expect(bool condition, string description)
         {
             if (!condition) throw new Exception(description);
@@ -86,8 +87,27 @@ internal static class BaselineFixture
         Prepare();
         var direct = Evaluate(false, 1);
         Expect(direct.After == 135 && direct.Gained == 5, "direct-only analysis excludes both interchange directions");
-        scale.DirectOnly = false;
+        List<int> recommended = null;
+        foreach (var _ in NetworkDesign.MeasureVerifiedSteps(graph, search, trips, lines, sites, measurements,
+            scale, 1.7f, new JourneyCoverage(), 100, 5, false, 5, (_, ids) => recommended = ids,
+            preview: true, baseline: baseline, directGapsOnly: true)) { }
+        Expect(recommended.SequenceEqual(new[] { 1 }),
+            "automatic recommendations exclude the covered loop and stop before filling unused slots");
+        var initialFleet = (lines[1].DayBuses, lines[1].NightBuses);
+        int? forecast = null;
+        var directWithForecast = EvaluateSelection(false, new[] { 1 }, count => forecast = count);
+        Expect(forecast == 30 && directWithForecast.After == direct.After && directWithForecast.Gained == direct.Gained &&
+            directWithForecast.TransferTrips[0] == 0 && initialFleet == (lines[1].DayBuses, lines[1].NightBuses),
+            "transfer forecast is separate from coverage, addition benefit and initial fleet");
+        EvaluateSelection(true, new[] { 1 }, count => forecast = count);
+        Expect(forecast == 0, "transfer forecast excludes existing lines removed by replacement");
         baseline.Routes.Add((new[] { sites[3], sites[4], sites[5] }, lengths[1], false));
+        Prepare();
+        foreach (var _ in NetworkDesign.MeasureVerifiedSteps(graph, search, trips, lines, sites, measurements,
+            scale, 1.7f, new JourneyCoverage(), 100, 5, false, 5, (_, ids) => recommended = ids,
+            preview: true, baseline: baseline, directGapsOnly: true)) { }
+        Expect(recommended.Count == 0, "automatic recommendations leave interchange-only gaps without a direct candidate");
+        scale.DirectOnly = false;
         Prepare();
         var protectedOnly = Evaluate(true);
         Expect(protectedOnly.Before == 165 && protectedOnly.After == 5 && protectedOnly.Lost == 160 &&

@@ -18,12 +18,12 @@
     <Compile Include="../../Demand/OdMatrix.cs" Link="OdMatrix.cs" />
     <Compile Include="../../Demand/JourneyHistory.cs" Link="JourneyHistory.cs" />
     <Compile Include="../../GameUnits.cs" Link="GameUnits.cs" />
+    <Compile Include="../../Evaluation/BoardingPeriods.cs" Link="BoardingPeriods.cs" />
     <Compile Include="../../Evaluation/NativeRouteAudit.cs" Link="NativeRouteAudit.cs" />
     <Compile Include="../../Writing/StopCallIndex.cs" Link="StopCallIndex.cs" />
     <Compile Include="../../Network/StreetScale.cs" Link="StreetScale.cs" />
     <Compile Include="../../Evaluation/NativeLegHistory.cs" Link="NativeLegHistory.cs" />
     <Compile Include="../../Network/SidewalkAccess.cs" Link="SidewalkAccess.cs" />
     <Compile Include="../../Network/StreetAccess.cs" Link="StreetAccess.cs" />
-    <Compile Include="../../Evaluation/BoardingPeriods.cs" Link="BoardingPeriods.cs" />
   </ItemGroup>
 </Project>
