@@ -1,0 +1,640 @@
+{
+  "reviewMode": "依据实际代码分支进行八语言语义核对。本记录用于提醒后续审校，不标记母语签审。",
+  "areas": {
+    "cleanup": [
+      {
+        "group": "copy",
+        "key": "dangerHead",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "6d4274c7e12e217a2e6564830bcb54ecc640c06e26802079f6f0dd806cdbfd24"
+      },
+      {
+        "group": "copy",
+        "key": "dangerNote",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "a74d468dbd6ecd6571f8d91e37e0eb610c520d4d22cffe8b5bd111aac8e2f247"
+      },
+      {
+        "group": "copy",
+        "key": "dangerLines",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "940e1df31b8f939dff831a258a49a80751face152b13128b835a4d12763bff09"
+      },
+      {
+        "group": "copy",
+        "key": "dangerMap",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "45ea7e278def5a0e9c029e8c2ebe53d58693de4f17cc6cf6b091776c949e4b53"
+      },
+      {
+        "group": "copy",
+        "key": "dangerStops",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "f5319143453d60cc558183ecf01e86c262064370e48986f44de2ae2e0ac878ec"
+      },
+      {
+        "group": "copy",
+        "key": "remove",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "7dadd61b38a20c35630eba1e5b443f6da92ae76dc886ded0d4ce3a1766a2cb5d"
+      },
+      {
+        "group": "copy",
+        "key": "confirmRemove",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "16e636fde292d75d62027291617f9413feda8372b6ffe711b7ac0e45dd7efcdf"
+      },
+      {
+        "group": "copy",
+        "key": "removeDescription",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "87966f608dddddf8c1cb31f150c6a5bf62bd204988580fb2a2166511c7ab0601"
+      },
+      {
+        "group": "copy",
+        "key": "clearMapLines",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "c66acd30977515dbcad0a1378cfcd20ed8d71da002e77c31a7fbd5ae5da68f1a"
+      },
+      {
+        "group": "copy",
+        "key": "clearMapLinesDescription",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "49078935ea198eda8a741996f17d2e2bbe930a97695f97e4c59e3c3431e585e2"
+      },
+      {
+        "group": "copy",
+        "key": "confirmMapLines",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "e4a2b2fcf22cff95f8bf9587ffe69cb30dd415ca0a3d8a225aa0bb818c9d9a8d"
+      },
+      {
+        "group": "copy",
+        "key": "fullConfirm",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "b476f5cdb482ed035b8759237eb6f843d43388562a9885fe5f8035c7772b0df4"
+      },
+      {
+        "group": "copy",
+        "key": "mapDanger",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "26a8d3000b2cb8b5a5d5f40d04874402e6caecd31a7c9d95bb881cefd8eb57c0"
+      },
+      {
+        "group": "copy",
+        "key": "clearCounts",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "64e6cb1b4db03ce4054f0101ea3f98b155aa86d7b7ce2d8f30d488d75f0d0821"
+      },
+      {
+        "group": "copy",
+        "key": "clearStops",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "cf99fcaff4f278ed4fc66444524a826e657fbcaae8d2f4d40780567b11ee2a1f"
+      },
+      {
+        "group": "copy",
+        "key": "confirmClearStops",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "c1c1d77a5f9cad56cacd3d34f709846c383d72e064b347d93a777ae0fe82df31"
+      },
+      {
+        "group": "copy",
+        "key": "clearStopsDescription",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "315ce4109fb78fce14893f1f4923501fa24a6bf0b0b3dc6516ccef57a566aa67"
+      },
+      {
+        "group": "copy",
+        "key": "stopsCount",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "ed032878372b159e0a8892b8410bdabb922302bfa0508b2bbc3fd8fed5541ad7"
+      },
+      {
+        "group": "copy",
+        "key": "cleanupDetail",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "fb1196d558c8cce2d25bd740a58053add14e3d9b6d0bb1ef1da071cf86d29fdf"
+      },
+      {
+        "group": "copy",
+        "key": "stopsRemovedResult",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "9e568c2bfb93862902f94f9cfd5f2a985aee777f3660251390f58a944ad70cf2"
+      },
+      {
+        "group": "messages",
+        "key": "Cleanup scope changed. Nothing removed. Review again.",
+        "reason": "全市范围包括自建、受保护及其他交通方式的线路；模组范围跳过保护；预览集合变化时拒绝执行。路边站模式可删除玩家手放站，但不删除站内设施、车库或车站。",
+        "source": "Planning/PlannerSystem.Cleanup.cs — ReadCleanupScope, ReviewCleanup, ConfirmCleanup",
+        "sha256": "ff77b47141ce1df6e2665c81d198fa414079059c60a97fefd46b3ddd9f29ae9a"
+      }
+    ],
+    "replacement": [
+      {
+        "group": "copy",
+        "key": "replaceHint",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "f18f7ef57c5c586c9e27a695bd3481bac7a37d3d63e7c1c09920361adf5e32af"
+      },
+      {
+        "group": "copy",
+        "key": "swapTitle",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "01aa433e97458ae9dce26e71e6fe2b2bd156f9b44e7f5b9f51d9d4191b3bad0c"
+      },
+      {
+        "group": "copy",
+        "key": "swapDetail",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "ce5709b0d51ee1c23474f5b8a3cf8e74c8262052b2b3e10b91b1fa5db15883ae"
+      },
+      {
+        "group": "copy",
+        "key": "finishSwap",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "f2c3ef68e34a18c3987eddcc2b9bc08e7f63695c95dc175acc73181910cfe1d4"
+      },
+      {
+        "group": "copy",
+        "key": "undoSwap",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "8d75df4c07faeba7f62f18fab053ba81180d9a72430cbe5a4a6c04defc7b89ed"
+      },
+      {
+        "group": "copy",
+        "key": "swapHint",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "5ad80346243df07fb68f96cbf37ec177dbaa946956ce2279a52a143f08ab4a74"
+      },
+      {
+        "group": "copy",
+        "key": "oldNet",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "94b361ca339e4b72c4785ade52c22c6195a7acc1172cb68fb6a43d993e1b45fd"
+      },
+      {
+        "group": "copy",
+        "key": "newNet",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "76d4c4bb54e7030a1d56ea80955e56693d7add841353a0386885e8d9b7f46088"
+      },
+      {
+        "group": "copy",
+        "key": "hubSwapWait",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "46f0e174abd54c493e949780fca978887a03f5b0497b4781d9bf4a98e98fa696"
+      },
+      {
+        "group": "copy",
+        "key": "originalReplace",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "7e218a48a6fd97db066c072218019dd4f5cd3a3130b21aa38d575ec027888696"
+      },
+      {
+        "group": "copy",
+        "key": "reviewReplace",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "226123bbe527c99181d500afd8c607d8c4d7bbfa9d68d1e5d430a4d3047f1438"
+      },
+      {
+        "group": "messages",
+        "key": "No new lines remain. Restore the previous network.",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "9d0dc46551ea6d47088df06ea643657891d48a13e2c62bcb8229761ccfdfea00"
+      },
+      {
+        "group": "messages",
+        "key": "Replacement confirmed. Kept {0} edited or protected lines.",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "7a5c4bb19a90d8ac760569842620e01f45ec5020a9fbb3381e9eeb0edc0f4c5a"
+      },
+      {
+        "group": "messages",
+        "key": "Previous service restored. Kept {0} edited or protected lines.",
+        "reason": "原线路先停运再选择保留或恢复。确认后移除另一组中符合条件的线路，已受保护或经编辑的线路按代码例外处理。回退只回收满足所有权、位置与闲置条件的新站。",
+        "source": "Planning/PlannerSystem.Swap.cs — InstallBatch, ResolveSwap, CleanAbandonedStops",
+        "sha256": "493320454b82e577b48f21fd4205f9a31b9e08ccf382490880cede41509473d4"
+      }
+    ],
+    "trials": [
+      {
+        "group": "copy",
+        "key": "trialIntro",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "a21e6c560140889fd328d1184a3ae1d70e0135b98df8373a922695fd87d0fc55"
+      },
+      {
+        "group": "copy",
+        "key": "trialWait",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "9ffb1ef6f3d07a41c8bc822b1bb5c841bec1e4980f198d3a872884d4181315e6"
+      },
+      {
+        "group": "copy",
+        "key": "trialStarted",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "5774cc726114fc4b229252b5a845ceeb1c5387a0f00f63a2a523cf9aedf55c2c"
+      },
+      {
+        "group": "copy",
+        "key": "trialMetric",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "b033fa30e6d8c540e2cd5e6e2700a95dece28a23210f0164123145fd81b2e2bb"
+      },
+      {
+        "group": "copy",
+        "key": "trialRead",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "a4127d855141324b2f568a1dd16341cba3e4c33e6dccd8ab6d10d0b445a1ff38"
+      },
+      {
+        "group": "copy",
+        "key": "trialProtected",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "f5384f749905ed4118896d80009ec4fa7969f186d3676eb3c67194e0204df0bb"
+      },
+      {
+        "group": "copy",
+        "key": "trialAuto",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "2e939a83a75cd94031081622a22c5d9c9990fa98e2ab174bc43bc437f16956c7"
+      },
+      {
+        "group": "copy",
+        "key": "trialHuman",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "10fefc2562062b5da77dd05f4fafd50f0360977db16d98a3eeb757cf3bb94d1e"
+      },
+      {
+        "group": "copy",
+        "key": "trialLines",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "997ce2883d5723cf6d05eda3fcab7d1ec9420ad2bfcf960e1bb14eaeda28c5b4"
+      },
+      {
+        "group": "copy",
+        "key": "trialReturn",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "a274096e3c3de60926d2965e828454cb98c4ed7372dcc554701cb45853757c3a"
+      },
+      {
+        "group": "copy",
+        "key": "cancelTrialBuild",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "87a3cd559fcb77e3884ca05ba508f77dda1bb052d868ca18ac554687eb909866"
+      },
+      {
+        "group": "copy",
+        "key": "trialCancelled",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "458dc8dfbca9a623869db31170296b4e9c41487b9e854ad0213f262434ff93b6"
+      },
+      {
+        "group": "copy",
+        "key": "keepTrial",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "3dc3a6051c4c855130822d24f6d62ac62d07a2fcdf049dbaba0de6c3dc7c9987"
+      },
+      {
+        "group": "copy",
+        "key": "undoTrial",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "5f4cd3fbe01951c082c6ca28d8ee24b74fbdbe66c717b1544cda7726fb21774d"
+      },
+      {
+        "group": "copy",
+        "key": "autoJudgeHelp",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "bc30665c222eaf435d3ff5e9d175a07f3bdaabc2dc37e6fdd8e53e44d56629aa"
+      },
+      {
+        "group": "copy",
+        "key": "buildingStop",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "0fb3af54eaa75d37d26d7c003dccb7854c9d05f11710b7146c9e355672496be6"
+      },
+      {
+        "group": "copy",
+        "key": "checkingNewStop",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "ed9893e64f7086cd302c3fccc6736de9a8b88b123ff9d53eb8e835be8329ed24"
+      },
+      {
+        "group": "copy",
+        "key": "siteExplain",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "49d6c50328bf90c65ef35c52538d3841360122a51fc5e5a1c23b1dafb5bc6908"
+      },
+      {
+        "group": "copy",
+        "key": "newFailed",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "71ab5d178cc64701be058cf6e9eb17b8ed1c775ea7abd3c27b5a84eb4f1e5ddf"
+      },
+      {
+        "group": "copy",
+        "key": "unsafeUndo",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "f6e49bcc4979d803d8223a4f7047be7ea05fa0bdb1d717e75128dfad2445a691"
+      },
+      {
+        "group": "messages",
+        "key": "A stop is missing or the line is incomplete. Open Try changes and choose Find a replacement.",
+        "reason": "施工和开行前检查路径；手动试运行由玩家决定；明确收益或损失仍须满足授权、路网可恢复和有效性条件。没有可靠旧线时停止自动失败回退。",
+        "source": "Planning/PlannerSystem.Trials.cs、PlannerSystem.Evolution.cs、PlannerSystem.RepairStops.cs",
+        "sha256": "6130a3c10f0b808fcda864ec4f56a2459c00912660e1bc8e09a0f47a892cf0ac"
+      }
+    ],
+    "withdrawal": [
+      {
+        "group": "copy",
+        "key": "opsAutoRemove",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "691abbcbe75a73ba57492773a4acdf0fa06012d07acf73e8c50c9db3304420ab"
+      },
+      {
+        "group": "copy",
+        "key": "opsRemoveNote",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "b91053ce0ae834c8678af894c2acdd571fda8e2f16dc4c600175aeb99b18e041"
+      },
+      {
+        "group": "copy",
+        "key": "opsAllow",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "c7307e80229f57b1239ae03dda0ba1cb7a10d2f1766cde3fba078c1e4fa76e60"
+      },
+      {
+        "group": "copy",
+        "key": "opsThreshold",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "9170d7600f415331c047adfa4558ea14c0e997cf2b563b861e18be34bf55dd57"
+      },
+      {
+        "group": "copy",
+        "key": "opsHourBounds",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "a2adb96da58782842ea99bee37f8fdea22762e7382aeed73eef0332cd2a9dcac"
+      },
+      {
+        "group": "copy",
+        "key": "opsOccHint",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "339461131224f98919e937469ac4e987635d6b4e7a40f14ed6c75b56a2781e50"
+      },
+      {
+        "group": "copy",
+        "key": "opsRetire",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "eb2b810d48b847f29723b43395586b64075893ab5b4b90cb4cda028937bb730c"
+      },
+      {
+        "group": "copy",
+        "key": "opsRetireConfirm",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "3756d846dd1cfbd922595d4e34732173f408d47435a196a3f53266d521427f83"
+      },
+      {
+        "group": "copy",
+        "key": "opsReviewSteps",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "e92fdd1770f3ebd62ce50a935c2be3226992b6325f47641177499da6775db976"
+      },
+      {
+        "group": "copy",
+        "key": "opsOnlyReview",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "4e753b6d251be27260e6b9fa126333ce89359d1dd778de7621d890367e7fcd56"
+      },
+      {
+        "group": "copy",
+        "key": "opsLow3",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "7415c30e60ff4ee920bc5b170a76dae6169f548764f50bda460d4476132474c6"
+      },
+      {
+        "group": "copy",
+        "key": "opsAlternative",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "be3a6bbd07f01332ea01a42c71b93052168657763284cfb8d5993f7c7249ba5b"
+      },
+      {
+        "group": "copy",
+        "key": "opsProtected",
+        "reason": "低客流评估与自动撤线分别授权；替代线路、连续检查、待车与在车人数和操作状态都会约束撤线；删除永久生效，公交站保留。",
+        "source": "Planning/PlannerSystem.Operations.cs — ReviewLightRoutes；Planning/OperationsData.cs — ReviewAlternative",
+        "sha256": "4a110fd430b4fa4dde30f4154f997529e73f35e610e2fb17bbbd1ff4eca96782"
+      }
+    ],
+    "automation": [
+      {
+        "group": "copy",
+        "key": "autoPause",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "e9b409d884e01bc99f836583bd478e0bb67693c764f1c65fff81711cbcbd6894"
+      },
+      {
+        "group": "copy",
+        "key": "pauseHelp",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "086e599b79c30b16a5ffa16cea168b5da488e4eb0e2ab6921dcbf9951dee7931"
+      },
+      {
+        "group": "copy",
+        "key": "autoStopped",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "96aabcbce435a8dee0226fc97c2cdfc04aee2e3cc2e290794388e779015faaaf"
+      },
+      {
+        "group": "copy",
+        "key": "autoResume",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "57f19e0299ec01481b3e6e43f6b096aca41d690608b0d9db29eb64436ec4f91d"
+      },
+      {
+        "group": "copy",
+        "key": "autoSuggestHelp",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "921af99ea5f15a7cc9e48ae7ceb6196556090ef69031ec7cd8e7175c1678cecb"
+      },
+      {
+        "group": "copy",
+        "key": "autoExpandHelp",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "7b8553458ea8443a7271bab2a567ed7a80319f71366a9c5fde332cce1b31552f"
+      },
+      {
+        "group": "copy",
+        "key": "autoRepairHelp",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "2fa42bbcb90196341a4ea4815337aec31d217321b466a8847cef3bfd34e19d60"
+      },
+      {
+        "group": "copy",
+        "key": "autoRelocateHelp",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "410d50f39b0a753401896c4b2b3d52b48a21ca9e60d8f22bbfa82ba01cfcf41d"
+      },
+      {
+        "group": "messages",
+        "key": "Maintenance paused after an error. Check the mod log.",
+        "reason": "暂停的是自动任务而非车辆运营。授权按能力分别选择。重新加载城市沿用存档设置。预览保留及窗口打开时自动规划受限。",
+        "source": "Planning/PlannerSystem.Maintenance.cs、PlannerSystem.Evolution.cs — 自动维护配置及调度",
+        "sha256": "543d48653f73021d9711843b7c66b8beb6c298e9aab9538006235757ad36c3f2"
+      }
+    ],
+    "saveRecovery": [
+      {
+        "group": "copy",
+        "key": "discardPreview",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "f6eb2cbd846df804b995714a8dda6484e51fbaa6a0b387318468e391bfd254f9"
+      },
+      {
+        "group": "copy",
+        "key": "discardHint",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "7348a3be35a62939058f112dec89edb8d50b39a7d6aff03fe91c8ff87f660da1"
+      },
+      {
+        "group": "copy",
+        "key": "confirmDiscard",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "120a7277456b27862e3f8ba6499b7f211771d3d55503f0cb2c651873212a7946"
+      },
+      {
+        "group": "copy",
+        "key": "whyRiskBody",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "fc5d91bf044c776cbb9c84539e20b2125d4a8b71553b0c428e0cb4b5bb91d9a7"
+      },
+      {
+        "group": "copy",
+        "key": "whySaveBody",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "c201424c5995399040d4118069087654a473703dd4999d97a6f482b2a9b5465c"
+      },
+      {
+        "group": "copy",
+        "key": "releaseHelp",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "0b3004bcd85fbc8334823097e05967de960ee9c89a22598cda2c7ca7a99ed2e1"
+      },
+      {
+        "group": "copy",
+        "key": "confirmRelease",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "df69bed3282528e0a18bc591de07c6be4a4b05753f1c66ba75699fe953421a92"
+      },
+      {
+        "group": "copy",
+        "key": "stopMissing",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "6753481396eefdb4384bab931571b5238c76ed36fa00f7d4b1a3d3d9718fdd5f"
+      },
+      {
+        "group": "copy",
+        "key": "repairLimit",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "3e41fc2ef87b940705adc7a96b47cd74d83f0e1b2d5567a32f6d42bfd3916f9e"
+      },
+      {
+        "group": "messages",
+        "key": "Preview discarded. Existing service is unchanged.",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "1400ffb45a9b6afdb870037129e2f4c4c01038e9825b0b74a90f587bf5a654d9"
+      },
+      {
+        "group": "messages",
+        "key": "Cannot route from stop {0} to {1}. The previous draft was kept.",
+        "reason": "放弃预览只清除草稿；既有线路和设置保留。路径失败与无例外原路线可用时须区分；恢复旧网不承诺重建已不存在的原线。",
+        "source": "Planning/PlannerSystem.Preview.cs — DiscardPreview；Planning/PlannerSystem.Editing.cs；PlannerSystem.Swap.cs",
+        "sha256": "b616ed55fd94be311466d1f9cc2d1faec55b7bea04193fdb9e88fb32c473143b"
+      }
+    ]
+  }
+}

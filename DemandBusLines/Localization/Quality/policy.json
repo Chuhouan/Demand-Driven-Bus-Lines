@@ -1,0 +1,89 @@
+{
+  "sameAsEnglish": [
+    {
+      "locale": "de-DE",
+      "key": "networkHome",
+      "group": "copy",
+      "reason": "Plan 是常用德语名词。"
+    },
+    {
+      "locale": "de-DE",
+      "key": "expressRoute",
+      "group": "copy",
+      "reason": "Express 是德语公交快线标签，可单独使用。"
+    },
+    {
+      "locale": "de-DE",
+      "key": "details",
+      "group": "copy",
+      "reason": "Details 为德语通用复数。"
+    },
+    {
+      "locale": "de-DE",
+      "key": "normal",
+      "group": "copy",
+      "reason": "Normal 为德语常用选项。"
+    },
+    {
+      "locale": "pt-BR",
+      "key": "normal",
+      "group": "copy",
+      "reason": "Normal 为巴西葡萄牙语常用选项。"
+    }
+  ],
+  "banned": {
+    "zh-HANS": [
+      "舰队|就业率|占领率"
+    ],
+    "zh-HANT": [
+      "這裡隻|隻影響|遊戲艦隊|全域性|占領率"
+    ],
+    "de-DE": [
+      "Beschäftigung\\s*\\d",
+      "Versendungsänderungen|Futtermittel pro|Deckungszuschläge|Erfrischen Sie den Bereich"
+    ],
+    "ru-RU": [
+      "Удалить проект|цель флота|судебные процессы|Развивать$"
+    ],
+    "ko-KR": [
+      "직업\\s*\\d|평균 점령|이력서|뚱 베어|회사 소개|팟캐스트|중지가 제거"
+    ],
+    "ja-JP": [
+      "占有率|ゲームが止まるのを待|停止が削除|昭和27年|バスの避難所"
+    ],
+    "pt-BR": [
+      "\\b(?:autocarros?|paragens?|julgamentos?|ecrãs?|planeamento|antiga chamada|frota naval)\\b"
+    ]
+  },
+  "unexplainedLatin": {
+    "de-DE": [
+      "\\bReloading\\b|\\b(Headway|Coverage)\\b"
+    ],
+    "ru-RU": [
+      "\\bLog\\b|\\b(Discard Preview|Paused)\\b"
+    ],
+    "ko-KR": [
+      "\\b(Proposal|Enabling|Player|Depots|queues|recalculate|Paused)\\b"
+    ],
+    "ja-JP": [
+      "\\b(Gap|detour|Paused|Occupancy)\\b"
+    ],
+    "zh-HANT": [
+      "\\b(Paused|Occupancy|Reloading)\\b"
+    ],
+    "zh-HANS": [
+      "\\b(Paused|Occupancy|Reloading)\\b"
+    ]
+  },
+  "requiredRisk": [
+    "copy:clearMapLinesDescription",
+    "copy:clearStopsDescription",
+    "copy:swapHint",
+    "copy:autoJudgeHelp",
+    "copy:opsRemoveNote",
+    "copy:discardHint",
+    "copy:pauseHelp",
+    "copy:siteExplain",
+    "messages:Cleanup scope changed. Nothing removed. Review again."
+  ]
+}

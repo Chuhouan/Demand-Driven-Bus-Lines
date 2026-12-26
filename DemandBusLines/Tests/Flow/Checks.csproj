@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Replay/ReplaySnapshot.cs" Link="ReplaySnapshot.cs" />
+    <Compile Include="../Replay/ReplaySelection.cs" Link="ReplaySelection.cs" />
+    <Compile Include="../Replay/ReplayFixture.cs" Link="ReplayFixture.cs" />
+    <Compile Include="../../Network/PathSearch.cs" Link="PathSearch.cs" />
+    <Compile Include="../../Planning/NetworkDesign.cs" Link="NetworkDesign.cs" />
+    <Compile Include="../../Planning/FleetBudget.cs" Link="FleetBudget.cs" />
+    <Compile Include="../../Planning/ServiceProfile.cs" Link="ServiceProfile.cs" />
+    <Compile Include="../../Planning/StopPlacement.cs" Link="StopPlacement.cs" />
+    <Compile Include="../../Planning/RepairSiting.cs" Link="RepairSiting.cs" />
+    <Compile Include="../../Planning/RouteQuality.cs" Link="RouteQuality.cs" />
+    <Compile Include="../../Planning/JourneyCoverage.cs" Link="JourneyCoverage.cs" />
+    <Compile Include="../../Planning/CorridorMap.cs" Link="CorridorMap.cs" />
+    <Compile Include="../../Planning/NetworkPlanner.cs" Link="NetworkPlanner.cs" />
+    <Compile Include="../../Planning/FeederPlanner.cs" Link="FeederPlanner.cs" />
+    <Compile Include="../../Demand/OdMatrix.cs" Link="OdMatrix.cs" />
+    <Compile Include="../../Demand/JourneyHistory.cs" Link="JourneyHistory.cs" />
+    <Compile Include="../../GameUnits.cs" Link="GameUnits.cs" />
+    <Compile Include="../../Evaluation/NativeRouteAudit.cs" Link="NativeRouteAudit.cs" />
+    <Compile Include="../../Writing/StopCallIndex.cs" Link="StopCallIndex.cs" />
+    <Compile Include="../../Network/StreetScale.cs" Link="StreetScale.cs" />
+    <Compile Include="../../Evaluation/NativeLegHistory.cs" Link="NativeLegHistory.cs" />
+    <Compile Include="../../Network/SidewalkAccess.cs" Link="SidewalkAccess.cs" />
+    <Compile Include="../../Network/StreetAccess.cs" Link="StreetAccess.cs" />
+    <Compile Include="../../Evaluation/BoardingPeriods.cs" Link="BoardingPeriods.cs" />
+  </ItemGroup>
+</Project>

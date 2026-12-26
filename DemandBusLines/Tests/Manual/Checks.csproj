@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>
+    <Compile Include="../../Planning/StopOrderRules.cs" />
+    <Compile Include="../../Planning/AutomationRules.cs" />
+    <Compile Include="../../Localization/ModLocaleMessages.cs" />
+  </ItemGroup>
+</Project>

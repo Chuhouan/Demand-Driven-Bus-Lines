@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/Tests/Results/
+*.log
+*.user
+*.suo
+*.dblreplay
+.env
+.env.*

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Demand/JourneyHistory.cs" Link="JourneyHistory.cs"/>
+    <Compile Include="../../Demand/DemandSampler.Save.cs" Link="DemandSampler.Save.cs"/>
+    <Compile Include="../../Demand/OdMatrix.cs" Link="OdMatrix.cs"/>
+    <Compile Include="../../GameUnits.cs" Link="GameUnits.cs"/>
+    <Compile Include="../../Planning/PlannerSystem.Save.cs" Link="PlannerSystem.Save.cs"/>
+    <Compile Include="../../Planning/PlannerSystem.Ownership.cs" Link="PlannerSystem.Ownership.cs"/>
+    <Compile Include="../../Planning/PlannerSystem.Swap.cs" Link="PlannerSystem.Swap.cs"/>
+    <Compile Include="../../Planning/PlannerSystem.Preferences.cs" Link="PlannerSystem.Preferences.cs"/>
+    <Compile Include="../../Planning/NetworkScale.cs" Link="NetworkScale.cs"/>
+    <Compile Include="../../Writing/RouteNamingSystem.cs" Link="RouteNamingSystem.cs"/>
+    <Compile Include="../../Planning/EvolutionRules.cs" Link="EvolutionRules.cs"/>
+    <Compile Include="../../Planning/PlannerSystem.EvolutionState.cs" Link="PlannerSystem.EvolutionState.cs"/>
+    <Compile Include="../../Planning/OperationHistory.cs" Link="OperationHistory.cs"/>
+    <Compile Include="../../Planning/ServiceProfile.cs" Link="ServiceProfile.cs"/>
+    <Compile Include="../../Planning/OperationsData.cs" Link="OperationsData.cs"/>
+  </ItemGroup>
+</Project>

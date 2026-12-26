@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Publish>
+  <ModId Value="171883" />
+  <DisplayName Value="Demand-Driven Bus Lines（需求驱动型公交线网）" />
+  <ShortDescription Value="Preview demand-driven bus routes, choose your lines, and build roadside stops in-game.&#10;让市民的出行需求决定公交线路的走向，自动规划、预览并建设适合你城市的公交线网。" />
+  <LongDescription>
+Plan, build and manage a bus network from the trips your city actually makes. Open **Bus Network** from the in-game toolbar to see where demand is concentrated, which trips a proposal could serve, and where gaps remain.
+
+### Plan and build
+
+- Preview the network and see covered and uncovered trip origins at city scale. Inspect individual routes without moving the map, review their stops, and choose which routes to build.
+- Add routes to the existing network or try a replacement and decide whether to keep it. Use a separate preview to build airport, passenger port or railway shuttles.
+- Choose roadside stop styles for newly placed stops. Existing stops retain their appearance.
+
+### Run the network
+
+- Set a city fare, keep exceptions for individual lines, or make rides free.
+- Set fixed vehicle targets, follow a day/night plan, or let the mod adjust service using current demand and recent history. Optional citywide allocation shares available buses across participating lines. Each line can have its own limit.
+- Review boardings, queues and vehicles in service. See citywide boarding trends per game day, per 7 game days, or per 30 game days.
+- Choose whether the mod may suggest new routes, repair service, or review lightly used lines. Automatic withdrawal requires separate permission and a suitable alternative.
+
+### Getting started
+
+Let the city run to gather trip observations, then select **Preview routes**. Observations are saved with the city. Early previews can also use estimated commuting demand. Review the map before you build.
+
+Coverage describes estimated access under the planning settings. Actual vehicle assignments and passenger choices depend on the game. Large cities can take longer to plan. Keep a separate save before replacing a network or using citywide cleanup.
+
+Built for Windows, game version 1.7.x. No required DLC or third-party mods. UI previews in the gallery use city replay or example data.
+
+---
+
+根据市民的近期出行规划公交，在游戏内预览、生成和管理线路。点击工具栏上的 **公交线网**，就能查看需求集中在哪里、哪些出行预计可达，以及哪些地方还有缺口。
+
+### 规划与建线
+
+- 在全城视图查看已覆盖和未覆盖的出行起点。点击单条线路检查走向和停靠顺序，保留当前视角，逐条勾选想建的线路。
+- 可以追加线路，也能试用替换方案后决定保留或恢复。机场、客运港口和火车站专线可单独预览和生成。
+- 可为新建路边车站选择样式。复用的站台保留原样。
+
+### 运营管理
+
+- 支持全市统一票价、逐线定价和免费乘车。
+- 可手动固定配车、按昼夜计划运行，或按客流调车。开启全市车辆分配后，可在参与的线路之间分配车辆，也可以单独设定每条线的上限。
+- 查看候车、实际上线车辆和全市乘车人次趋势。图表支持每 1、7、30 个游戏日统计。
+- 新线建议、线路修复和低客流处理可分别选择。自动撤线需要单独授权，并且要有合适的替代线路。
+
+### 怎么开始
+
+让城市先运行一段时间，再点击 **计算线路预览**。出行记录跟随存档保存，数据较少时也能用通勤估算生成预览。看过地图后再决定生成哪些线路。
+
+覆盖率是按当前规划设置估算的出行可达性。实际派车和乘客选择由游戏决定。大城市计算预览可能需要较长时间。替换线网或使用全市清理前，请另存一份城市。
+
+面向 Windows，目标游戏版本为 1.7.x。无需额外 DLC 或第三方模组。页面展示图使用城市回放或示例数据。
+</LongDescription>
+  <Thumbnail Value="Properties/Thumbnail.png" />
+  <Screenshot Value="Properties/Screenshots/01-Network.png" />
+  <Screenshot Value="Properties/Screenshots/02-Single-Line.png" />
+  <Screenshot Value="Properties/Screenshots/03-Fleet-and-Fares.png" />
+  <Screenshot Value="Properties/Screenshots/04-Boarding-Trends.png" />
+  <Screenshot Value="Properties/Screenshots/05-Hub-Shuttles.png" />
+  <Screenshot Value="Properties/Screenshots/06-Demand-Coverage.png" />
+  <ModVersion Value="0.11.0" />
+  <GameVersion Value="1.7.*" />
+  <ChangeLog>
+0.11.0
+- Choose stop styles and bus models in the preview. New stops default to one available style. Automatic fleets use a length-based default limit.
+- 预览中可选站牌和车型，新站默认统一使用一种可用样式。自动配车默认按线路长度限制车辆数。
+
+0.10.1
+- Complete the eight in-game interface languages, including route feedback, service controls and the operations report.
+- 补齐八种游戏内语言，覆盖线路提示、服务控制和运营报告。
+- Restore high-contrast markers for covered and uncovered trip origins on the planning map.
+- 恢复规划地图上的已覆盖与未覆盖需求点，缩到全城时也能辨认。
+
+0.10.4
+- Clarify route counts, coverage estimates and fleet messages. Keep planning and routing rules unchanged.
+- 明确线路数量、覆盖估算与调车提示。沿用既有规划和寻路规则。
+
+0.10.3
+- Preview and build hub shuttles separately, verify crowding before adding buses, and chart city bus boardings.
+- 单独预览并生成枢纽专线，持续拥挤才分批加车，增加全市公交乘车图表。
+
+0.10.2
+- Simplify planning and operations controls. Route and stop selection keeps the map view fixed.
+- 精简规划和运营界面。选中线路或站点时保留原地图视角。
+
+0.10.1
+- Adaptive dispatch follows current passenger loads and the same time yesterday, with optional limits per line.
+- 按客流调车会参考当天实时人数和昨日同时段记录，可为每条线设置配车上限。
+
+0.10.0
+- City fares with individual exceptions, optional fleet balancing and low-use line reviews. Saved per city.
+- 支持全市票价和逐线例外、按客流分配车辆、评估低客流线路。设置随存档保存。
+
+0.9.3
+- Simplify navigation and line management. Open a bus line in the game and edit fares and fixed fleet targets independently of other routes under trial.
+- 简化导航与线路管理，支持在游戏中打开公交线。其他线路试运行期间也可修改本线票价与固定配车。
+- Split demand route searches across simulation updates so the game can handle input between batches.
+- 生成和补充候选线路时分批计算，让游戏在批次之间响应操作。
+
+0.9.2
+- Display round-trip route lengths in kilometres and planning distances in metres. Preserve existing automatic distances and city preferences.
+- 线路往返用公里显示，规划距离用米设置。沿用已有的自动距离和城市偏好。
+
+0.9.1
+- Reworked planning, map layers, route controls, automation and operating reports. Isolated proposals and unsaved changes by route.
+- 重构规划、地图图层、逐线管理、自动化和运营报告，隔离不同线路的建议与编辑草稿。
+
+0.9.0
+
+
+- Compare existing service and selected routes, edit calls and see per-route contributions.
+- Protect edits, try a replacement before retiring old routes, and manage automation per city.
+- Separate observed trips from estimated commuting and refine walking access for individual buildings.
+
+
+- 支持对比既有公交、编辑预览站序和查看单线贡献。
+- 支持手改保护、替换试用与恢复，以及按城市授权自动化。
+- 区分实测与通勤估算，按建筑分别核算步行接入。
+</ChangeLog>
+  <Disclosure>AI assistance was used in developing the code and preparing the release text. 模组开发及发布文案使用了 AI 辅助。</Disclosure>
+</Publish>

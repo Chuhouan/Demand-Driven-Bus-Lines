@@ -1,0 +1,1 @@
+{"name":"demand-bus-lines-ui-check","private":true,"dependencies":{"playwright-core":"^1.58.2","react":"^18.3.1","react-dom":"^18.3.1"}}

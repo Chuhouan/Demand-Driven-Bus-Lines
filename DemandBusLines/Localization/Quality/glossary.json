@@ -1,0 +1,594 @@
+{
+  "locales": [
+    "zh-HANS",
+    "zh-HANT",
+    "en-US",
+    "de-DE",
+    "ru-RU",
+    "ja-JP",
+    "ko-KR",
+    "pt-BR"
+  ],
+  "terms": [
+    {
+      "id": "network",
+      "definition": "整套公交服务线路；与道路网络区分。",
+      "labels": {
+        "zh-HANS": "公交线网",
+        "zh-HANT": "公車路網",
+        "en-US": "Bus network",
+        "de-DE": "Busnetz",
+        "ru-RU": "Автобусная сеть",
+        "ja-JP": "バス路線網",
+        "ko-KR": "버스 노선망",
+        "pt-BR": "Rede de ônibus"
+      }
+    },
+    {
+      "id": "demand",
+      "definition": "居民和访客的出行需求；表示出行意愿而非公交客流。",
+      "labels": {
+        "zh-HANS": "出行需求",
+        "zh-HANT": "出行需求",
+        "en-US": "Travel demand",
+        "de-DE": "Verkehrsnachfrage",
+        "ru-RU": "Спрос на поездки",
+        "ja-JP": "移動需要",
+        "ko-KR": "통행 수요",
+        "pt-BR": "Demanda de viagens"
+      }
+    },
+    {
+      "id": "od",
+      "definition": "同一趟出行的起点与终点；OD 对不等于出行趟数。",
+      "labels": {
+        "zh-HANS": "出行起终点",
+        "zh-HANT": "出行起訖點",
+        "en-US": "Trip origins and destinations",
+        "de-DE": "Start- und Zielpunkte",
+        "ru-RU": "Пункты отправления и назначения",
+        "ja-JP": "移動の出発地と目的地",
+        "ko-KR": "통행 출발지와 목적지",
+        "pt-BR": "Origens e destinos das viagens"
+      }
+    },
+    {
+      "id": "trip",
+      "definition": "城内日常出行；出行请求与乘车人次分开计。",
+      "labels": {
+        "zh-HANS": "出行",
+        "zh-HANT": "出行",
+        "en-US": "Trip",
+        "de-DE": "Fahrt",
+        "ru-RU": "Поездка",
+        "ja-JP": "移動",
+        "ko-KR": "통행",
+        "pt-BR": "Viagem"
+      }
+    },
+    {
+      "id": "recorded",
+      "definition": "来自游戏采集的出行记录，仍是抽样。",
+      "labels": {
+        "zh-HANS": "实测出行",
+        "zh-HANT": "實測出行",
+        "en-US": "Recorded trips",
+        "de-DE": "Erfasste Fahrten",
+        "ru-RU": "Зафиксированные поездки",
+        "ja-JP": "記録された移動",
+        "ko-KR": "기록된 통행",
+        "pt-BR": "Viagens registradas"
+      }
+    },
+    {
+      "id": "estimated",
+      "definition": "由住宅、岗位及学校等推算；不要呈现为实测客流。",
+      "labels": {
+        "zh-HANS": "估算需求",
+        "zh-HANT": "推估需求",
+        "en-US": "Estimated demand",
+        "de-DE": "Geschätzte Nachfrage",
+        "ru-RU": "Оценочный спрос",
+        "ja-JP": "推定需要",
+        "ko-KR": "추정 수요",
+        "pt-BR": "Demanda estimada"
+      }
+    },
+    {
+      "id": "coverage",
+      "definition": "满足步行与换乘条件的出行占比；地图层指预计可达，并非实际乘坐。",
+      "labels": {
+        "zh-HANS": "出行覆盖率",
+        "zh-HANT": "出行涵蓋率",
+        "en-US": "Trip coverage",
+        "de-DE": "Fahrtenabdeckung",
+        "ru-RU": "Охват поездок",
+        "ja-JP": "移動のカバー率",
+        "ko-KR": "통행 수요 충족률",
+        "pt-BR": "Cobertura de viagens"
+      }
+    },
+    {
+      "id": "mode_share",
+      "definition": "实际出行中乘公交的比例；本模组目前无替代私家车指标。",
+      "labels": {
+        "zh-HANS": "公交出行分担率",
+        "zh-HANT": "公車運具分擔率",
+        "en-US": "Bus mode share",
+        "de-DE": "Busanteil am Verkehrsaufkommen",
+        "ru-RU": "Доля поездок на автобусах",
+        "ja-JP": "バスの分担率",
+        "ko-KR": "버스 수단 분담률",
+        "pt-BR": "Participação do ônibus nas viagens"
+      }
+    },
+    {
+      "id": "trunk",
+      "definition": "承担主要方向客流的干线。",
+      "labels": {
+        "zh-HANS": "干线",
+        "zh-HANT": "幹線",
+        "en-US": "Trunk line",
+        "de-DE": "Hauptlinie",
+        "ru-RU": "Магистральная линия",
+        "ja-JP": "幹線",
+        "ko-KR": "간선",
+        "pt-BR": "Linha troncal"
+      }
+    },
+    {
+      "id": "long_trunk",
+      "definition": "连接较远片区的干线。",
+      "labels": {
+        "zh-HANS": "长距干线",
+        "zh-HANT": "長距幹線",
+        "en-US": "Long-distance trunk line",
+        "de-DE": "Langstrecken-Hauptlinie",
+        "ru-RU": "Дальняя магистральная линия",
+        "ja-JP": "長距離幹線",
+        "ko-KR": "장거리 간선",
+        "pt-BR": "Linha troncal de longa distância"
+      }
+    },
+    {
+      "id": "feeder",
+      "definition": "将区域需求接到干线站点；与枢纽专线区分。",
+      "labels": {
+        "zh-HANS": "支线",
+        "zh-HANT": "支線",
+        "en-US": "Feeder line",
+        "de-DE": "Zubringerlinie",
+        "ru-RU": "Подвозящая линия",
+        "ja-JP": "支線",
+        "ko-KR": "지선",
+        "pt-BR": "Linha alimentadora"
+      }
+    },
+    {
+      "id": "express",
+      "definition": "减少中途停靠的快线；不表示必走高速。",
+      "labels": {
+        "zh-HANS": "快线",
+        "zh-HANT": "快線",
+        "en-US": "Express line",
+        "de-DE": "Expresslinie",
+        "ru-RU": "Экспресс-линия",
+        "ja-JP": "急行路線",
+        "ko-KR": "급행 노선",
+        "pt-BR": "Linha expressa"
+      }
+    },
+    {
+      "id": "shuttle",
+      "definition": "固定一端接机场、客运港口或火车站的专线。",
+      "labels": {
+        "zh-HANS": "枢纽专线",
+        "zh-HANT": "接駁專線",
+        "en-US": "Hub shuttle",
+        "de-DE": "Zubringer zum Verkehrsknoten",
+        "ru-RU": "Линия к транспортному узлу",
+        "ja-JP": "交通拠点への連絡路線",
+        "ko-KR": "교통 거점 연결 노선",
+        "pt-BR": "Linha de ligação a um terminal"
+      }
+    },
+    {
+      "id": "transfer",
+      "definition": "乘客从一辆公交换到另一辆，包含站间步行。",
+      "labels": {
+        "zh-HANS": "换乘",
+        "zh-HANT": "轉乘",
+        "en-US": "Transfer",
+        "de-DE": "Umstieg",
+        "ru-RU": "Пересадка",
+        "ja-JP": "乗り換え",
+        "ko-KR": "환승",
+        "pt-BR": "Baldeação"
+      }
+    },
+    {
+      "id": "walk_access",
+      "definition": "从起终点或站点沿行人路网可步行接驳。",
+      "labels": {
+        "zh-HANS": "步行接入",
+        "zh-HANT": "步行可達",
+        "en-US": "Walking access",
+        "de-DE": "Fußweg zur Haltestelle",
+        "ru-RU": "Пеший доступ к остановке",
+        "ja-JP": "停留所への徒歩経路",
+        "ko-KR": "정류장 도보 접근",
+        "pt-BR": "Acesso a pé ao ponto"
+      }
+    },
+    {
+      "id": "stop",
+      "definition": "道路旁可供公交停靠的实体设施；与停靠次数区分。",
+      "labels": {
+        "zh-HANS": "公交站",
+        "zh-HANT": "公車站",
+        "en-US": "Bus stop",
+        "de-DE": "Bushaltestelle",
+        "ru-RU": "Автобусная остановка",
+        "ja-JP": "バス停",
+        "ko-KR": "버스 정류장",
+        "pt-BR": "Ponto de ônibus"
+      },
+      "reference": "Assets.NAME[Bus Stop]"
+    },
+    {
+      "id": "call",
+      "definition": "线路在某站的一次停靠，可在返程再次计数。",
+      "labels": {
+        "zh-HANS": "停靠",
+        "zh-HANT": "停靠",
+        "en-US": "Stop call",
+        "de-DE": "Halt",
+        "ru-RU": "Остановка по маршруту",
+        "ja-JP": "停車",
+        "ko-KR": "정차",
+        "pt-BR": "Parada no trajeto"
+      },
+      "reference": "Transport.LEGEND_STOPS[Bus]"
+    },
+    {
+      "id": "depot",
+      "definition": "派车设施。地名或资产专名由原生本地化处理。",
+      "labels": {
+        "zh-HANS": "公交车库",
+        "zh-HANT": "公車車庫",
+        "en-US": "Bus depot",
+        "de-DE": "Busdepot",
+        "ru-RU": "Автобусный парк",
+        "ja-JP": "バス車庫",
+        "ko-KR": "버스 차고지",
+        "pt-BR": "Garagem de ônibus"
+      },
+      "reference": "Assets.NAME[BusDepot01]"
+    },
+    {
+      "id": "fleet",
+      "definition": "本线或全市公交车辆，不译舰队。",
+      "labels": {
+        "zh-HANS": "配车",
+        "zh-HANT": "配車",
+        "en-US": "Bus fleet",
+        "de-DE": "Busflotte",
+        "ru-RU": "Автобусный парк",
+        "ja-JP": "配車",
+        "ko-KR": "배차 차량",
+        "pt-BR": "Frota de ônibus"
+      }
+    },
+    {
+      "id": "fleet_target",
+      "definition": "向游戏请求的车辆数；不保证实际到位。",
+      "labels": {
+        "zh-HANS": "配车目标",
+        "zh-HANT": "配車目標",
+        "en-US": "Target bus count",
+        "de-DE": "Zielzahl der Busse",
+        "ru-RU": "Целевое число автобусов",
+        "ja-JP": "目標台数",
+        "ko-KR": "목표 차량 수",
+        "pt-BR": "Meta de ônibus"
+      }
+    },
+    {
+      "id": "active_buses",
+      "definition": "当前实际参与线路运营的车辆。",
+      "labels": {
+        "zh-HANS": "实际运营车辆",
+        "zh-HANT": "實際營運車輛",
+        "en-US": "Buses in service",
+        "de-DE": "Busse im Einsatz",
+        "ru-RU": "Автобусы на линии",
+        "ja-JP": "運行中のバス",
+        "ko-KR": "운행 중인 버스",
+        "pt-BR": "Ônibus em circulação"
+      }
+    },
+    {
+      "id": "dispatch",
+      "definition": "车辆上线与调度；调整发车间隔可间接请求台数。",
+      "labels": {
+        "zh-HANS": "车辆调度",
+        "zh-HANT": "車輛調度",
+        "en-US": "Dispatch",
+        "de-DE": "Fahrzeugeinsatz",
+        "ru-RU": "Выпуск автобусов",
+        "ja-JP": "配車",
+        "ko-KR": "배차",
+        "pt-BR": "Distribuição de ônibus"
+      }
+    },
+    {
+      "id": "headway",
+      "definition": "相邻两班间隔；分钟；间隔越短频率越高。",
+      "labels": {
+        "zh-HANS": "发车间隔",
+        "zh-HANT": "發車間隔",
+        "en-US": "Departure interval",
+        "de-DE": "Taktabstand",
+        "ru-RU": "Интервал движения",
+        "ja-JP": "運行間隔",
+        "ko-KR": "배차 간격",
+        "pt-BR": "Intervalo entre partidas"
+      },
+      "reference": "Transport.TOOLTIP_SCHEDULE[Line]"
+    },
+    {
+      "id": "capacity",
+      "definition": "线路运载能力；车场供车上限用车库容量区分。",
+      "labels": {
+        "zh-HANS": "运力",
+        "zh-HANT": "運能",
+        "en-US": "Passenger capacity",
+        "de-DE": "Beförderungskapazität",
+        "ru-RU": "Провозная способность",
+        "ja-JP": "輸送力",
+        "ko-KR": "수송 능력",
+        "pt-BR": "Capacidade de transporte"
+      }
+    },
+    {
+      "id": "occupancy",
+      "definition": "乘客数除以车辆核定容量。适用平均与峰值；和公交分担率、满载班次占比均不相同。",
+      "labels": {
+        "zh-HANS": "车辆载客率",
+        "zh-HANT": "車輛載客率",
+        "en-US": "Vehicle occupancy",
+        "de-DE": "Fahrzeugauslastung",
+        "ru-RU": "Заполняемость автобусов",
+        "ja-JP": "乗車率",
+        "ko-KR": "차량 탑승률",
+        "pt-BR": "Ocupação dos ônibus"
+      }
+    },
+    {
+      "id": "full_rate",
+      "definition": "满载车辆或班次的比例；当前没有独立指标，不借用为 occupancy 的名称。",
+      "labels": {
+        "zh-HANS": "满载班次占比",
+        "zh-HANT": "滿載班次占比",
+        "en-US": "Share of full departures",
+        "de-DE": "Anteil voll besetzter Abfahrten",
+        "ru-RU": "Доля заполненных рейсов",
+        "ja-JP": "満員便の割合",
+        "ko-KR": "만차 운행 비율",
+        "pt-BR": "Proporção de partidas lotadas"
+      }
+    },
+    {
+      "id": "boardings",
+      "definition": "每次上车计一次，换乘再次计数。同一人可贡献多次。",
+      "labels": {
+        "zh-HANS": "乘车人次",
+        "zh-HANT": "搭乘人次",
+        "en-US": "Boardings",
+        "de-DE": "Einstiege",
+        "ru-RU": "Посадки",
+        "ja-JP": "乗車回数",
+        "ko-KR": "승차 건수",
+        "pt-BR": "Embarques"
+      },
+      "reference": "StatisticsPanel.STAT_TITLE[PassengerCountBus]"
+    },
+    {
+      "id": "unique_riders",
+      "definition": "去重后的乘客人数。乘车人次图不提供此值。",
+      "labels": {
+        "zh-HANS": "独立乘客人数",
+        "zh-HANT": "不重複乘客人數",
+        "en-US": "Unique passengers",
+        "de-DE": "Eindeutige Fahrgastzahl",
+        "ru-RU": "Число уникальных пассажиров",
+        "ja-JP": "実人数",
+        "ko-KR": "중복을 제외한 승객 수",
+        "pt-BR": "Passageiros únicos"
+      }
+    },
+    {
+      "id": "queue",
+      "definition": "正在某站或某线等车的乘客。",
+      "labels": {
+        "zh-HANS": "候车人数",
+        "zh-HANT": "候車人數",
+        "en-US": "Passengers waiting",
+        "de-DE": "Wartende Fahrgäste",
+        "ru-RU": "Ожидающие пассажиры",
+        "ja-JP": "待ち客数",
+        "ko-KR": "대기 승객 수",
+        "pt-BR": "Passageiros esperando"
+      }
+    },
+    {
+      "id": "low_ridership",
+      "definition": "符合观察时长、载客率及保护条件才会进入相应处理。",
+      "labels": {
+        "zh-HANS": "低客流线路",
+        "zh-HANT": "低客流路線",
+        "en-US": "Low-ridership line",
+        "de-DE": "Linie mit geringer Nachfrage",
+        "ru-RU": "Линия с низким пассажиропотоком",
+        "ja-JP": "利用の少ない路線",
+        "ko-KR": "이용객이 적은 노선",
+        "pt-BR": "Linha com poucos passageiros"
+      }
+    },
+    {
+      "id": "trial",
+      "definition": "试行改线或替换。原线可能暂时停运；最终取舍会永久删除另一组。",
+      "labels": {
+        "zh-HANS": "试运行",
+        "zh-HANT": "試營運",
+        "en-US": "Trial service",
+        "de-DE": "Probebetrieb",
+        "ru-RU": "Пробная эксплуатация",
+        "ja-JP": "試験運行",
+        "ko-KR": "시험 운행",
+        "pt-BR": "Operação em teste"
+      }
+    },
+    {
+      "id": "pause_service",
+      "definition": "暂时停止指定路线上线发车；保留实体以便可恢复。",
+      "labels": {
+        "zh-HANS": "暂时停运",
+        "zh-HANT": "暫停營運",
+        "en-US": "Pause service",
+        "de-DE": "Betrieb vorübergehend aussetzen",
+        "ru-RU": "Приостановить движение",
+        "ja-JP": "運行を一時休止",
+        "ko-KR": "운행 일시 중지",
+        "pt-BR": "Suspender a operação"
+      }
+    },
+    {
+      "id": "pause_automation",
+      "definition": "暂停自动规划、维护和配车调整，公交继续运营。",
+      "labels": {
+        "zh-HANS": "暂停自动化",
+        "zh-HANT": "暫停自動化",
+        "en-US": "Pause automation",
+        "de-DE": "Automatik pausieren",
+        "ru-RU": "Приостановить автоматизацию",
+        "ja-JP": "自動化を一時停止",
+        "ko-KR": "자동 운영 일시 정지",
+        "pt-BR": "Pausar a automação"
+      }
+    },
+    {
+      "id": "withdrawal",
+      "definition": "在符合条件及授权后永久删除线路，站点保留。",
+      "labels": {
+        "zh-HANS": "自动撤线",
+        "zh-HANT": "自動撤除路線",
+        "en-US": "Automatic line removal",
+        "de-DE": "Automatische Linienstilllegung",
+        "ru-RU": "Автоматическое закрытие линии",
+        "ja-JP": "路線の自動廃止",
+        "ko-KR": "노선 자동 폐지",
+        "pt-BR": "Remoção automática de linhas"
+      }
+    },
+    {
+      "id": "restore",
+      "definition": "恢复仍可用的旧线路并按流程终止试运行；区别重算路径和回传设置。",
+      "labels": {
+        "zh-HANS": "恢复原线路",
+        "zh-HANT": "恢復原路線",
+        "en-US": "Restore original service",
+        "de-DE": "Bisherige Linien wiederherstellen",
+        "ru-RU": "Восстановить прежние линии",
+        "ja-JP": "元の路線に戻す",
+        "ko-KR": "기존 노선 복원",
+        "pt-BR": "Restaurar as linhas anteriores"
+      }
+    },
+    {
+      "id": "preview",
+      "definition": "仅在界面展示方案；与真正建线区分。",
+      "labels": {
+        "zh-HANS": "规划预览",
+        "zh-HANT": "規劃預覽",
+        "en-US": "Plan preview",
+        "de-DE": "Planungsvorschau",
+        "ru-RU": "Предпросмотр плана",
+        "ja-JP": "計画プレビュー",
+        "ko-KR": "계획 미리보기",
+        "pt-BR": "Prévia do plano"
+      }
+    },
+    {
+      "id": "discard",
+      "definition": "放弃预览和本次选择，不删除既有实体。",
+      "labels": {
+        "zh-HANS": "放弃预览",
+        "zh-HANT": "捨棄預覽",
+        "en-US": "Discard preview",
+        "de-DE": "Vorschau verwerfen",
+        "ru-RU": "Отбросить предпросмотр",
+        "ja-JP": "プレビューを破棄",
+        "ko-KR": "미리보기 취소",
+        "pt-BR": "Descartar a prévia"
+      }
+    },
+    {
+      "id": "build",
+      "definition": "向游戏提交建设选中公交线路及所需站点。",
+      "labels": {
+        "zh-HANS": "生成线路",
+        "zh-HANT": "建立路線",
+        "en-US": "Build lines",
+        "de-DE": "Linien erstellen",
+        "ru-RU": "Создать линии",
+        "ja-JP": "路線を作成",
+        "ko-KR": "노선 생성",
+        "pt-BR": "Criar linhas"
+      }
+    },
+    {
+      "id": "fare",
+      "definition": "实际乘车票价。统一价、单线票价及免费分别表达。",
+      "labels": {
+        "zh-HANS": "票价",
+        "zh-HANT": "票價",
+        "en-US": "Fare",
+        "de-DE": "Fahrpreis",
+        "ru-RU": "Тариф",
+        "ja-JP": "運賃",
+        "ko-KR": "운임",
+        "pt-BR": "Tarifa"
+      },
+      "reference": "SelectedInfoPanel.TICKET_PRICE"
+    },
+    {
+      "id": "save",
+      "definition": "城市存档；与保存设置、保留线路分开。",
+      "labels": {
+        "zh-HANS": "城市存档",
+        "zh-HANT": "城市存檔",
+        "en-US": "City save",
+        "de-DE": "Spielstand",
+        "ru-RU": "Сохранение города",
+        "ja-JP": "街のセーブデータ",
+        "ko-KR": "도시 저장 파일",
+        "pt-BR": "Arquivo salvo da cidade"
+      }
+    },
+    {
+      "id": "route_recheck",
+      "definition": "要求游戏重算行驶与步行路径；站序不变。",
+      "labels": {
+        "zh-HANS": "重算线路路径",
+        "zh-HANT": "重新計算路線路徑",
+        "en-US": "Recalculate paths",
+        "de-DE": "Fahrwege neu berechnen",
+        "ru-RU": "Пересчитать путь движения",
+        "ja-JP": "経路を再計算",
+        "ko-KR": "운행 경로 다시 계산",
+        "pt-BR": "Recalcular trajetos"
+      }
+    }
+  ]
+}

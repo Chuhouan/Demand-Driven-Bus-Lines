@@ -4,46 +4,37 @@
 
 ## English
 
-Demand-Driven Bus Lines is a mod for **Cities: Skylines II** that helps plan and manage bus networks using city travel demand.
+Demand-Driven Bus Lines is a mod for **Cities: Skylines II** that helps plan and manage bus networks using simulated city travel demand.
 
-### Features
+- Generate and preview demand-driven bus routes and stops.
+- Configure route planning, compatible assets and vehicle allocation.
+- Manage and rebuild bus networks in batches; review service and route health.
+- Supports English, Simplified Chinese, Traditional Chinese, German, Russian, Japanese, Korean and Brazilian Portuguese.
 
-- Generate bus routes and stops based on travel demand.
-- Configure route planning and vehicle allocation.
-- Manage and rebuild bus networks in batches.
-- Available in English, Simplified Chinese, Traditional Chinese, German, Russian, Japanese, Korean and Brazilian Portuguese.
+### Install
 
-### Installation
+Subscribe on [Paradox Mods](https://mods.paradoxplaza.com/mods/171883/Windows) and enable the mod in your game's playset.
 
-Subscribe to the mod on [Paradox Mods](https://mods.paradoxplaza.com/mods/171883/Windows) and enable it in your game's playset.
+The [Windows 0.11.28 build](DemandBusLines-0.11.28-windows.zip) is retained for manual installation. It passed offline checks; in-game compatibility for that build has not been verified.
 
-For the Windows build included in this repository, download [DemandBusLines-0.11.28-windows.zip](./DemandBusLines-0.11.28-windows.zip). It contains the mod's runtime files.
+### Source code and development
 
-### Notes
+The original **0.11.0 source snapshot** is in [DemandBusLines/](DemandBusLines/), including C# planning, demand, network, evaluation and writing systems, UI, localization, test suites and release tooling. Version 0.11.28 is a separately distributed later build; its exact corresponding source has not yet been uploaded.
 
-Network rebuilding can replace existing bus routes, including manually created routes when using the citywide rebuild option. Review the confirmation prompt and back up your city before rebuilding.
+See [development instructions](DEVELOPMENT.md), [archived 0.11.0 test report](DemandBusLines/0.11.0-TEST.md), and [license scope](NOTICE.md).
 
-The 0.11.28 build has passed offline checks. In-game compatibility for this build has not yet been verified.
+Network rebuilding can replace existing bus routes, including manually created routes. Review the confirmation prompt and back up your city before rebuilding. Estimated demand coverage is not actual ridership.
+
+The original software source is licensed under [MIT](LICENSE). AI assistance was used in development and release text.
 
 ## 简体中文
 
-需求驱动型公交线网是《都市：天际线 II》的模组，可根据城市出行需求规划和管理公交线网。
+需求驱动型公交线网是《都市：天际线 II》的模组，可根据城市模拟出行需求规划和管理公交线网，支持线路预览、站点和车型选择、车辆分配、批量重建与运营维护，并提供八种语言。
 
-### 功能
+- [Paradox Mods 订阅](https://mods.paradoxplaza.com/mods/171883/Windows)
+- [0.11.28 Windows 运行包](DemandBusLines-0.11.28-windows.zip)
+- [0.11.0 源码](DemandBusLines/)
+- [开发与构建说明](DEVELOPMENT.md)
+- [MIT 许可证及适用范围](NOTICE.md)
 
-- 根据出行需求生成公交线路与站点。
-- 配置线路规划和车辆分配。
-- 批量管理和重建公交线网。
-- 支持简体中文、繁体中文、英语、德语、俄语、日语、韩语和巴西葡萄牙语。
-
-### 安装
-
-在 [Paradox Mods](https://mods.paradoxplaza.com/mods/171883/Windows) 订阅模组，并在游戏的模组组合中启用。
-
-如需本仓库中的 Windows 构建包，可下载 [DemandBusLines-0.11.28-windows.zip](./DemandBusLines-0.11.28-windows.zip)。压缩包内包含模组运行文件。
-
-### 注意事项
-
-全市重建可能替换已有公交线路，包括手动创建的线路。操作前请阅读确认提示并备份存档。
-
-0.11.28 构建已通过离线检查，游戏内兼容性仍待验证。
+源码快照的内部版本为 0.11.0；0.11.28 是后续运行包，暂未上传其精确对应的最新源码。0.11.28 已通过离线检查，但未验证游戏内兼容性。全市重建前请备份存档。

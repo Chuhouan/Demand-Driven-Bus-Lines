@@ -1,0 +1,89 @@
+
+// Compile the actual site selection/confirmation and retry logic with a delayed native writer.
+namespace Game.Net { class Road {} }
+class RepairHarness
+{
+    record struct Curb(Entity Road, float Position, float Outward);
+    class RepairCandidate
+    {
+        public Entity Existing;
+        public Curb Site;
+        public int Meters=40;
+        public bool Build=>Existing==Entity.Null;
+    }
+    class Change
+    {
+        public int At=1, SiteIndex, Evidence;
+        public uint Started;
+        public bool Automatic, PlacementReady, PlacementStarted;
+        public string Reason;
+        public List<RepairCandidate> Sites=new();
+        public Entity[][] Next=new[]{new[]{new Entity(11),Entity.Null,new Entity(13)}};
+        public List<Entity> Drafts=new();
+        public RepairCandidate Choice=>Sites[SiteIndex];
+    }
+    static class EntityManager
+    {
+        public static bool HasComponent<T>(Entity e)=>typeof(T)==typeof(Game.Net.Road)&&e.Id>0;
+    }
+    #pragma warning disable CS8981
+    static class math
+    {
+        internal static float distance(float a,float b)=>Math.Abs(a-b);
+        internal static float distancesq(float a,float b)=>(a-b)*(a-b);
+        internal static float dot(float a,float b)=>a*b;
+    }
+    #pragma warning restore CS8981
+    class Batch
+    {
+        public int Calls, Polls, Cleaned;
+        public Entity Found=new(70);
+        public bool Match=true;
+        public Dictionary<Entity,int> ConfirmedStops=new();
+        public bool BeginRepair(Curb site, Entity previous){ Calls++; return previous.Id==11; }
+        public bool Step(){ if(++Polls<2)return false; if(Match)ConfirmedStops[Found]=1;return true; }
+        public (Entity Stop, int Other) ResolvedAt(int a,int b)=>(Found,1);
+        public void FinishRepair(HashSet<Entity> dest){dest.UnionWith(ConfirmedStops.Keys);Cleaned++;ConfirmedStops.Clear();}
+        public void Retire(Entity e){}
+        public bool IsNativeBusStop(Entity e)=>e.Id>0;
+    }
+    readonly Batch _repairWriter=new();
+    Batch _writer=>_repairWriter;
+    readonly HashSet<Entity> _orphanCheck=new();
+    Change _building;
+    string _evolutionMessage;
+    bool Live(Entity e)=>true;
+    void ForgetGeneratedRoute(Entity e){}
+    float Point(Entity e)=>100;
+    void CancelTrialBuild(){DiscardProvisional(_building);_building=null;}
+    public static void Run()
+    {
+        var fresh=new RepairCandidate{Site=new(new(10),100,1)};
+        var existing=new RepairCandidate{Existing=new(40),Site=new(new(10),50,1)};
+        var chosen=new Change{Sites=new(){fresh,existing}};
+        var sim=new RepairHarness{_building=chosen};
+        SelectRepairSite(chosen,0);
+        if(sim._repairWriter.Calls!=0 || chosen.Next[0][1]!=Entity.Null)throw new Exception("preview wrote stop");
+        var reordered=new Change{Sites=new(){existing,fresh}};
+        if(!MatchRepairChoice(chosen,reordered)||reordered.SiteIndex!=1)throw new Exception("lost selected site");
+        var otherSide=new Change{Sites=new(){new RepairCandidate{Site=new(new(10),100,-1)}}};
+        if(MatchRepairChoice(chosen,otherSide))throw new Exception("stale curb accepted");
+        if(sim.TryPlaceRepair(chosen,10)||!sim.TryPlaceRepair(chosen,11)||!sim.TryPlaceRepair(chosen,12)||
+           sim._repairWriter.Calls!=1||sim._evolutionMessage!="checkingNewStop"||!chosen.Next[0].Select(x=>x.Id).SequenceEqual(new[]{11,70,13}))
+            throw new Exception("placement confirmation or stop order");
+        sim.RejectCandidate(13);
+        if(sim._building!=null || !sim._orphanCheck.SetEquals(new[]{new Entity(70)}))throw new Exception("manual attempt switched site");
+        var unproven=new Change{Sites=new(){fresh}};
+        sim=new RepairHarness{_building=unproven};sim._repairWriter.Match=false;
+        if(sim.TryPlaceRepair(unproven,1)||sim.TryPlaceRepair(unproven,2)||sim._orphanCheck.Count!=0||sim._building!=null)
+            throw new Exception("unconfirmed platform claimed");
+        var auto=new Change{Automatic=true,Sites=new(){existing,existing,existing,fresh}};
+        sim=new RepairHarness{_building=auto};
+        SelectRepairSite(auto,0);
+        if(!sim.TryPlaceRepair(auto,2)||sim._repairWriter.Calls!=0)throw new Exception("reused stop rebuilt");
+        sim.RejectCandidate(3);sim.RejectCandidate(4);
+        if(!auto.Choice.Build||auto.SiteIndex!=3)throw new Exception("no fallback to construction");
+        sim.RejectCandidate(5);
+        if(sim._building!=null)throw new Exception("unbounded retries");
+        Console.WriteLine("PASS repair preview isolation, site identity, refusal of stale side, delayed native confirmation, reuse, fallback and bounded retries");
+    }
